@@ -18,8 +18,13 @@ module ActsAtCapacity
         skip_weekends: false,
         max_lookahead: DEFAULT_MAX_LOOKAHEAD
       )
+        raise ArgumentError, "days must be an Integer (got #{days.inspect})" unless days.is_a?(Integer)
+        unless max_lookahead.is_a?(Integer) && max_lookahead.positive?
+          raise ArgumentError, "max_lookahead must be a positive Integer (got #{max_lookahead.inspect})"
+        end
+
         start_date = from.to_date
-        remaining = days.to_i
+        remaining = days
         return start_date if remaining <= 0
 
         cursor = start_date

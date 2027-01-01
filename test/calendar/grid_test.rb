@@ -12,7 +12,8 @@ module ActsAtCapacity
         @now = Time.utc(2027, 2, 1, 10, 0, 0) # Monday
       end
 
-      def create_rule(kind:, cap:, slot: "", weekday: nil, date: nil, starts_on: nil, ends_on: nil, priority: 0)
+      def create_rule(kind:, cap:, slot: "", weekday: nil, date: nil, starts_on: nil, ends_on: nil, priority: 0,
+                      name: nil)
         ActsAtCapacity::Rule.create!(
           tenant_id: @scope.tenant_id,
           holder_type: @scope.holder_type,
@@ -24,7 +25,8 @@ module ActsAtCapacity
           date:,
           starts_on:,
           ends_on:,
-          priority:
+          priority:,
+          name: name || (kind == "window" ? "win_#{starts_on}_#{ends_on}_#{priority}" : nil)
         )
       end
 
@@ -143,13 +145,13 @@ module ActsAtCapacity
         create_rule(kind: "weekday", weekday: 2, cap: 10)
         create_rule(kind: "weekday", weekday: 3, cap: 10)
         # Wide window
-        create_rule(kind: "window", starts_on: Date.new(2027, 2, 1), ends_on: Date.new(2027, 2, 28), cap: 20,
-                    priority: 5)
+        create_rule(kind: "window", name: "wide_p5", starts_on: Date.new(2027, 2, 1), ends_on: Date.new(2027, 2, 28),
+                    cap: 20, priority: 5)
         # Narrower window with same priority wins over wide window
-        create_rule(kind: "window", starts_on: monday, ends_on: wednesday, cap: 30, priority: 5)
+        create_rule(kind: "window", name: "narrow_p5", starts_on: monday, ends_on: wednesday, cap: 30, priority: 5)
         # Higher priority window wins over narrower window
-        create_rule(kind: "window", starts_on: Date.new(2027, 2, 1), ends_on: Date.new(2027, 2, 28), cap: 40,
-                    priority: 10)
+        create_rule(kind: "window", name: "wide_p10", starts_on: Date.new(2027, 2, 1), ends_on: Date.new(2027, 2, 28),
+                    cap: 40, priority: 10)
         # Specific date cap always wins
         create_rule(kind: "date", date: tuesday, cap: 55)
 

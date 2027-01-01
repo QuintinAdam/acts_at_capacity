@@ -2,21 +2,21 @@
 
 module ActsAtCapacity
   module Calendar
-    class Grid
+    class Grid # rubocop:disable Metrics/ClassLength
       attr_reader :holder, :from, :to, :slot, :now, :policy
 
-      def initialize(holder, from:, to:, slot: nil, now: Time.current, tenant_id: :__unset__,
+      def initialize(holder, from: nil, to: nil, slot: nil, now: Time.current, tenant_id: :__unset__,
                      include_pricing: true, lock_usage: false)
         @holder = Scope.normalize_holder(holder)
-        @from = from.to_date
-        @to = to.to_date
+        @now = now
+        @policy = Cutoffs::Policy.new(@holder)
+        @from = from ? from.to_date : @policy.today(@now)
+        @to = to ? to.to_date : (@from >> 3)
         @slot = Scope.display_slot(slot)
         @normalized_slot = Scope.normalize_slot(slot)
-        @now = now
         @tenant_id = tenant_id
         @include_pricing = include_pricing
         @lock_usage = lock_usage
-        @policy = Cutoffs::Policy.new(@holder)
         @loaded = false
         reload!
       end
@@ -38,7 +38,7 @@ module ActsAtCapacity
 
         if @from <= @to
           load_batch_data!
-          @days = (@from..@to).map { |date| build_day_for_chain(@chain.first, date, include_pricing: @include_pricing) }
+          @days = (@from..@to).map { |date| build_day_for_index(0, date, include_pricing: @include_pricing) }
           @days.each { |d| @days_by_date[d.date] = d }
         end
 
@@ -130,7 +130,6 @@ module ActsAtCapacity
         relation = scope_relation(ActsAtCapacity::Reservation, scopes)
                    .where(date: @from..@to)
                    .active_at(@now)
-        relation = relation.where(slot: @normalized_slot) unless @slot.nil?
 
         if lock_rows_in_ruby?
           aggregate_locked_usage(relation)
@@ -142,58 +141,69 @@ module ActsAtCapacity
       def lock_rows_in_ruby?
         return false unless @lock_usage
 
-        adapter = ActiveRecord::Base.connection.adapter_name.downcase
+        adapter = ActsAtCapacity::ApplicationRecord.connection.adapter_name.downcase
         adapter.include?("postgres") || adapter.include?("mysql")
       end
 
       def aggregate_locked_usage(relation)
-        relation.lock.pluck(:tenant_id, :holder_type, :holder_id, :date, :status, :weight).each do |row|
-          record_usage([row[0], row[1], row[2]], row[3], row[4], row[5].to_i)
+        relation.lock.pluck(:tenant_id, :holder_type, :holder_id, :date, :slot, :status, :weight).each do |row|
+          record_usage([row[0], row[1], row[2]], row[3], row[4], row[5], row[6].to_i)
         end
       end
 
       def aggregate_grouped_usage(relation)
-        counts = relation.group(:tenant_id, :holder_type, :holder_id, :date, :status).sum(:weight)
-        counts.each do |(tenant_id, holder_type, holder_id, date, status), total|
-          record_usage([tenant_id, holder_type, holder_id], date, status, total.to_i)
+        counts = relation.group(:tenant_id, :holder_type, :holder_id, :date, :slot, :status).sum(:weight)
+        counts.each do |(tenant_id, holder_type, holder_id, date, slot, status), total|
+          record_usage([tenant_id, holder_type, holder_id], date, slot, status, total.to_i)
         end
       end
 
-      def record_usage(hkey, date, status, total)
+      def record_usage(hkey, date, slot, status, total)
         by_date = (@usage_by_scope[hkey] ||= {})
-        bucket = (by_date[date] ||= { held: 0, confirmed: 0 })
+        bucket = (by_date[date] ||= { all: { held: 0, confirmed: 0 }, slots: {} })
+        add_status_usage(bucket[:all], status, total)
+        slot_bucket = (bucket[:slots][slot] ||= { held: 0, confirmed: 0 })
+        add_status_usage(slot_bucket, status, total)
+      end
+
+      def add_status_usage(target, status, total)
         if status == "held"
-          bucket[:held] += total
+          target[:held] += total
         elsif status == "confirmed"
-          bucket[:confirmed] += total
+          target[:confirmed] += total
         end
       end
 
-      def build_day_for_chain(entry, date, include_pricing:)
-        parent_index = @chain.index(entry) + 1
-        parent_entry = @chain[parent_index]
-        parent_day = parent_entry ? build_day_for_chain(parent_entry, date, include_pricing: false) : nil
+      def build_day_for_index(index, date, include_pricing:)
+        entry = @chain[index]
+        parent_entry = @chain[index + 1]
+        parent_day = parent_entry ? build_day_for_index(index + 1, date, include_pricing: false) : nil
 
-        attrs = resolve_day_attributes(entry, date, parent_day)
+        attrs = resolve_day_attributes(entry, index, date, parent_day)
         day = Day.new(**attrs)
         include_pricing ? apply_pricing(entry[:holder], day) : day
       end
 
-      def resolve_day_attributes(entry, date, parent_day)
+      def resolve_day_attributes(entry, index, date, parent_day)
         hkey = entry[:key]
         policy = entry[:policy]
         cap = resolve_cap(hkey, date, @normalized_slot)
         whole_day_cap = @slot.nil? ? cap : resolve_cap(hkey, date, "")
         own_exc, eff_exc = resolve_exceptions(hkey, date)
-        usage = @usage_by_scope.dig(hkey, date) || { held: 0, confirmed: 0 }
-        held = usage[:held]
-        confirmed = usage[:confirmed]
+        day_usage = @usage_by_scope.dig(hkey, date)
+        slot_usage = usage_bucket(day_usage, @slot.nil? ? nil : @normalized_slot)
+        whole_day_usage = @slot.nil? ? slot_usage : usage_bucket(day_usage, nil)
+        held = slot_usage[:held]
+        confirmed = slot_usage[:confirmed]
         used = held + confirmed
-        remaining = cap.nil? ? nil : [cap - used, 0].max
+        remaining = effective_remaining(
+          entry:, cap:, used:, whole_day_cap:, whole_day_used: whole_day_usage[:held] + whole_day_usage[:confirmed],
+          parent_day:
+        )
         cutoff_time = policy.cutoff_at(date, slot: @slot)
         usual_open = policy.usual_open_weekdays.include?(date.wday)
         state = evaluate_state(
-          entry:, date:, parent_day:, cap:, whole_day_cap:,
+          entry:, index:, date:, parent_day:, cap:, whole_day_cap:,
           remaining:, exception: eff_exc, usual_open:
         )
         toggle = resolve_toggle_action(
@@ -207,35 +217,54 @@ module ActsAtCapacity
         }
       end
 
-      def evaluate_state(entry:, date:, parent_day:, cap:, whole_day_cap:, remaining:, exception:, usual_open:)
+      def usage_bucket(day_usage, slot_key)
+        return { held: 0, confirmed: 0 } unless day_usage
+
+        if slot_key.nil?
+          day_usage[:all]
+        else
+          day_usage[:slots][slot_key] || { held: 0, confirmed: 0 }
+        end
+      end
+
+      def effective_remaining(entry:, cap:, used:, whole_day_cap:, whole_day_used:, parent_day:)
+        slot_rem = cap.nil? ? nil : [cap - used, 0].max
+        day_rem = whole_day_cap.nil? ? nil : [whole_day_cap - whole_day_used, 0].max
+        cascades = entry[:holder].respond_to?(:acts_at_capacity_config) &&
+                   entry[:holder].acts_at_capacity_config&.dig(:cascade_to_parent)
+        parent_rem = cascades && parent_day ? parent_day.remaining : nil
+        [slot_rem, day_rem, parent_rem].compact.min
+      end
+
+      def evaluate_state(entry:, index:, date:, parent_day:, cap:, whole_day_cap:, remaining:, exception:, usual_open:)
         return :past if date < entry[:policy].today(@now)
         return :parent_closed if parent_blocked?(parent_day)
         return :closed if day_closed?(exception, cap, whole_day_cap)
         return :usual_closed if !usual_open && !exception&.available?
-        return :cutoff_passed if date_cutoff_passed?(entry, date)
-        return :full if cap&.positive? && remaining.zero?
+        return :cutoff_passed if date_cutoff_passed?(entry, index, date)
+        return :full if remaining&.zero?
 
-        exception&.available? ? :opened : :open
+        !usual_open && exception&.available? ? :opened : :open
       end
 
       def parent_blocked?(parent_day)
-        parent_day && (parent_day.closed? || parent_day.cap&.zero?)
+        parent_day && (parent_day.past? || parent_day.closed? || parent_day.cap&.zero?)
       end
 
       def day_closed?(exception, cap, whole_day_cap)
         exception&.closed? || cap&.zero? || whole_day_cap&.zero?
       end
 
-      def date_cutoff_passed?(entry, date)
+      def date_cutoff_passed?(entry, index, date)
         policy = entry[:policy]
-        open_pred = policy.effective_min_lead_days.positive? ? ->(d) { open_for_lead_time?(entry, d) } : nil
+        open_pred = policy.effective_min_lead_days.positive? ? ->(d) { open_for_lead_time?(index, d) } : nil
         policy.cutoff_passed?(date, slot: @slot, now: @now, open_predicate: open_pred)
       end
 
-      def open_for_lead_time?(entry, date)
-        parent_index = @chain.index(entry) + 1
-        parent_entry = @chain[parent_index]
-        return false if parent_entry && !open_for_lead_time?(parent_entry, date)
+      def open_for_lead_time?(index, date)
+        entry = @chain[index]
+        parent_entry = @chain[index + 1]
+        return false if parent_entry && !open_for_lead_time?(index + 1, date)
 
         hkey = entry[:key]
         _own_exc, eff_exc = resolve_exceptions(hkey, date)
@@ -290,9 +319,7 @@ module ActsAtCapacity
         matching = windows.select { |r| date.between?(r.starts_on, r.ends_on) }
         return nil if matching.empty?
 
-        matching.max_by do |rule|
-          [rule.priority, -rule.span_days, rule.created_at.to_f, rule.id || 0]
-        end
+        matching.min_by { |rule| Limits::RuleSet.window_sort_key(rule) }
       end
 
       def apply_pricing(holder, day)

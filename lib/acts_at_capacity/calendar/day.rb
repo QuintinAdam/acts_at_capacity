@@ -25,6 +25,10 @@ module ActsAtCapacity
         Day::CLOSED_STATES.include?(state)
       end
 
+      def past?
+        state == :past
+      end
+
       def over?
         !cap.nil? && used > cap
       end

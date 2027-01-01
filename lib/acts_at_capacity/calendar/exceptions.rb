@@ -22,6 +22,7 @@ module ActsAtCapacity
         target_date = date.to_date
         normalized_holder = Scope.normalize_holder(holder)
         ensure_parent_open!(normalized_holder, target_date, slot:, tenant_id:)
+        ensure_not_zero_cap!(normalized_holder, target_date, slot:, tenant_id:)
 
         upsert_exception!(
           normalized_holder,
@@ -35,13 +36,15 @@ module ActsAtCapacity
         )
       end
 
-      def toggle_date!(holder, date, slot: nil, reason: nil, actor: nil, metadata: {}, tenant_id: :__unset__)
+      def toggle_date!(holder, date, slot: nil, reason: nil, actor: nil, metadata: {}, tenant_id: :__unset__,
+                       now: Time.current)
         target_date = date.to_date
         grid = Grid.new(
           holder,
           from: target_date,
           to: target_date,
           slot:,
+          now:,
           tenant_id:,
           include_pricing: false
         )
@@ -68,15 +71,39 @@ module ActsAtCapacity
 
       def upsert_exception!(holder, date, slot:, available:, reason:, actor:, metadata:, tenant_id:)
         scope = Scope.for(holder, slot:, tenant_id:)
-        record = ActsAtCapacity::Exception.find_or_initialize_by(scope.to_query_hash.merge(date:))
-        record.assign_attributes(
-          available:,
-          reason:,
-          actor: normalize_actor(actor),
-          metadata: metadata || {}
+        retried = false
+        begin
+          ActsAtCapacity::Exception.transaction(requires_new: true) do
+            record = ActsAtCapacity::Exception.find_or_initialize_by(scope.to_query_hash.merge(date:))
+            record.assign_attributes(
+              available:,
+              reason:,
+              actor: normalize_actor(actor),
+              metadata: metadata || {}
+            )
+            record.save!
+            record
+          end
+        rescue ActiveRecord::RecordNotUnique
+          raise if retried
+
+          retried = true
+          retry
+        end
+      end
+
+      def ensure_not_zero_cap!(holder, date, slot:, tenant_id:)
+        return unless defined?(ActsAtCapacity::Limits::RuleSet)
+
+        rule_set = Limits::RuleSet.new(holder, from: date, to: date, tenant_id:)
+        return unless rule_set.closed_by_cap?(date, slot:)
+
+        raise DayClosedError.new(
+          holder:,
+          date:,
+          slot: Scope.display_slot(slot),
+          reason: "cap is 0; raise the cap rule before opening this date"
         )
-        record.save!
-        record
       end
 
       def ensure_parent_open!(holder, date, slot:, tenant_id:)

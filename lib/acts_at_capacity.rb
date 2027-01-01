@@ -21,7 +21,7 @@ require_relative "acts_at_capacity/models/reservation"
 require_relative "acts_at_capacity/models/ledger_entry"
 require_relative "acts_at_capacity/models/lock_bucket"
 
-# Optional module entry points loaded when present (Phase 1A-1D).
+# Optional module entry points loaded when present.
 %w[
   acts_at_capacity/limits
   acts_at_capacity/cutoffs
@@ -40,7 +40,8 @@ end
 module ActsAtCapacity
   class << self
     def configuration
-      @configuration ||= Configuration.new
+      @config_mutex ||= Mutex.new
+      @configuration || @config_mutex.synchronize { @configuration ||= Configuration.new }
     end
 
     def configure
@@ -49,7 +50,8 @@ module ActsAtCapacity
     end
 
     def reset_configuration!
-      @configuration = Configuration.new
+      @config_mutex ||= Mutex.new
+      @config_mutex.synchronize { @configuration = Configuration.new }
     end
 
     def for(holder)

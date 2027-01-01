@@ -31,8 +31,17 @@ module ActsAtCapacity
     end
 
     def self.normalize_holder(holder)
-      return GlobalHolder.instance if holder.nil? || holder == :global
-      return GlobalHolder.new(key: holder.to_s) if holder.is_a?(Symbol) || holder.is_a?(String)
+      return GlobalHolder.instance if holder == :global
+      return holder if holder.is_a?(GlobalHolder)
+
+      raise ArgumentError, "Capacity holder cannot be nil (pass :global for the global bucket)" if holder.nil?
+
+      if holder.is_a?(Symbol) || holder.is_a?(String)
+        key = holder.to_s.strip
+        raise ArgumentError, "Global holder key cannot be blank (got #{holder.inspect})" if key.empty?
+
+        return GlobalHolder.new(key: key)
+      end
 
       holder
     end

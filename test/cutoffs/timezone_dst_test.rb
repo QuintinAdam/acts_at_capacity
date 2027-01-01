@@ -45,7 +45,7 @@ module ActsAtCapacity
         assert_equal Time.utc(2027, 11, 6, 18, 0, 0), @policy.cutoff_at(day_before).utc
         assert_equal Time.utc(2027, 11, 7, 19, 0, 0), @policy.cutoff_at(dst_day).utc
 
-        # Ambiguous 01:30 local time resolves deterministically without raising
+        # Ambiguous 01:30 local time picks the first (EDT, earlier/stricter) occurrence deterministically
         early_policy = Policy.new(@location, config: { time_zone: :time_zone, cutoff: "01:30" })
         fall_cutoff = early_policy.cutoff_at(dst_day)
 
@@ -53,6 +53,22 @@ module ActsAtCapacity
         assert_equal dst_day, fall_cutoff.to_date
         assert_equal 1, fall_cutoff.hour
         assert_equal 30, fall_cutoff.min
+        assert_predicate fall_cutoff, :dst?
+        assert_equal Time.utc(2027, 11, 7, 5, 30, 0), fall_cutoff.utc
+      end
+
+      def test_min_lead_time_wall_clock_day_vs_elapsed_24_hours_across_spring_forward
+        # 2027-03-13 14:00 EST + 1.day = 2027-03-14 14:00 EDT (23 real hours, passes 14:00 cutoff)
+        # 2027-03-13 14:00 EST + 24.hours = 2027-03-14 15:00 EDT (misses 14:00 cutoff)
+        dst_day = Date.new(2027, 3, 14)
+        now = Time.utc(2027, 3, 13, 19, 0, 0) # 14:00 EST
+
+        wall_policy = Policy.new(@location, config: { time_zone: :time_zone, cutoff: "14:00", min_lead_time: 1.day })
+        elapsed_policy = Policy.new(@location,
+                                    config: { time_zone: :time_zone, cutoff: "14:00", min_lead_time: 24.hours })
+
+        assert_not wall_policy.cutoff_passed?(dst_day, now: now)
+        assert elapsed_policy.cutoff_passed?(dst_day, now: now)
       end
 
       def test_parent_and_child_in_different_time_zones_pick_earlier_instant

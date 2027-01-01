@@ -41,9 +41,13 @@ module ActsAtCapacity
         nil
       end
 
-      def capacity_time_zone
+      def capacity_time_zone(visited = Set.new)
         target = capacity_target_holder
-        return target.capacity_time_zone if !target.equal?(self) && target.respond_to?(:capacity_time_zone)
+        if !target.equal?(self) && target.respond_to?(:capacity_time_zone)
+          return target.capacity_time_zone if target.method(:capacity_time_zone).arity.zero?
+
+          return target.capacity_time_zone(visited)
+        end
 
         ActsAtCapacity.configuration.default_time_zone
       end
@@ -155,14 +159,28 @@ module ActsAtCapacity
         ActsAtCapacity::Exception.for_holder(capacity_scope)
       end
 
-      def capacity_calendar(from: Date.current, to: 3.months.from_now.to_date, slot: nil, now: Time.current)
+      def capacity_calendar(from: nil, to: nil, slot: nil, now: Time.current,
+                            include_pricing: true, lock_usage: false)
         grid_class = ServiceDispatch.constant_for("ActsAtCapacity::Calendar::Grid")
         holder = capacity_target_holder
+        resolved_from, resolved_to = resolve_calendar_bounds(holder, from:, to:, now:)
         if grid_class.respond_to?(:build)
-          grid_class.build(holder, from: from, to: to, slot: slot, now: now)
+          grid_class.build(holder, from: resolved_from, to: resolved_to, slot: slot, now: now)
         else
-          grid_class.new(holder, from: from, to: to, slot: slot, now: now)
+          grid_class.new(holder, from: resolved_from, to: resolved_to, slot: slot, now: now,
+                                 include_pricing: include_pricing, lock_usage: lock_usage)
         end
+      end
+
+      def resolve_calendar_bounds(holder, from:, to:, now:)
+        start_date = if from
+                       from.to_date
+                     else
+                       policy_class = ServiceDispatch.constant_for("ActsAtCapacity::Cutoffs::Policy")
+                       policy_class.new(holder).today(now)
+                     end
+        end_date = to ? to.to_date : (start_date >> 3)
+        [start_date, end_date]
       end
 
       def close_date!(date, slot: nil, reason: nil, actor: nil, metadata: {})
@@ -191,7 +209,7 @@ module ActsAtCapacity
         )
       end
 
-      def toggle_date!(date, slot: nil, reason: nil, actor: nil)
+      def toggle_date!(date, slot: nil, reason: nil, actor: nil, metadata: {}, now: Time.current)
         ServiceDispatch.call_holder_method(
           "ActsAtCapacity::Calendar::Exceptions",
           :toggle_date!,
@@ -199,7 +217,9 @@ module ActsAtCapacity
           date,
           slot: slot,
           reason: reason,
-          actor: actor
+          actor: actor,
+          metadata: metadata,
+          now: now
         )
       end
 
@@ -225,26 +245,25 @@ module ActsAtCapacity
         )
       end
 
-      def cutoff_passed?(date, slot: nil, now: Time.current)
-        ServiceDispatch.call_holder_method(
-          "ActsAtCapacity::Cutoffs::Policy",
-          :cutoff_passed?,
-          capacity_target_holder,
-          date,
-          slot: slot,
-          now: now
-        )
+      def cutoff_passed?(date, slot: nil, now: Time.current, closed_dates: nil, open_predicate: nil)
+        policy = ServiceDispatch.constant_for("ActsAtCapacity::Cutoffs::Policy").new(capacity_target_holder)
+        kwargs = { slot: slot, now: now }
+        kwargs[:closed_dates] = closed_dates unless closed_dates.nil?
+        kwargs[:open_predicate] = open_predicate unless open_predicate.nil?
+        policy.cutoff_passed?(date, **kwargs)
       end
 
-      def earliest_available_date(from: nil, slot: nil, now: Time.current)
-        ServiceDispatch.call_holder_method(
-          "ActsAtCapacity::Cutoffs::Policy",
-          :earliest_available_date,
-          capacity_target_holder,
-          from: from,
-          slot: slot,
-          now: now
+      def earliest_available_date(from: nil, slot: nil, now: Time.current, max_days: 365, bookable_predicate: nil)
+        holder = capacity_target_holder
+        policy = ServiceDispatch.constant_for("ActsAtCapacity::Cutoffs::Policy").new(holder)
+        start_date = (from || policy.today(now)).to_date
+        scan_end = start_date + max_days
+        grid = ServiceDispatch.constant_for("ActsAtCapacity::Calendar::Grid").new(
+          holder, from: start_date, to: scan_end, slot: slot, now: now, include_pricing: false
         )
+        grid.days.find do |day|
+          day.bookable? && (!bookable_predicate || bookable_predicate.call(day.date))
+        end&.date
       end
     end
 
@@ -312,7 +331,18 @@ module ActsAtCapacity
     attr_reader :holder
 
     def initialize(holder)
-      @holder = Scope.normalize_holder(holder)
+      @holder = holder.is_a?(HolderProxy) ? holder.holder : Scope.normalize_holder(holder)
+    end
+
+    def ==(other)
+      other.is_a?(HolderProxy) &&
+        acts_at_capacity_holder_type == other.acts_at_capacity_holder_type &&
+        acts_at_capacity_holder_id == other.acts_at_capacity_holder_id
+    end
+    alias eql? ==
+
+    def hash
+      [HolderProxy, acts_at_capacity_holder_type, acts_at_capacity_holder_id].hash
     end
 
     def acts_at_capacity_holder_type

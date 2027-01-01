@@ -5,15 +5,17 @@ require "active_support/values/time_zone"
 
 module ActsAtCapacity
   module Cutoffs
-    class Policy
+    class Policy # rubocop:disable Metrics/ClassLength
       ALL_WEEKDAYS = (0..6).to_a.freeze
       TIME_FORMAT = /\A(\d{1,2}):(\d{2})\z/
 
       attr_reader :holder, :config
 
-      def initialize(holder, config: nil)
+      def initialize(holder, config: nil, ancestors: nil)
         @holder = Scope.normalize_holder(holder)
+        @explicit_config = !config.nil?
         @config = normalize_config(config)
+        @ancestors = ancestors || Set[holder_identity(@holder)]
         @parent_resolved = false
         @parent_policy = nil
       end
@@ -23,14 +25,26 @@ module ActsAtCapacity
 
         @parent_resolved = true
         raw = extract_parent_holder
-        @parent_holder = raw && !raw.equal?(@holder) && raw != @holder ? Scope.normalize_holder(raw) : nil
+        if raw.nil?
+          @parent_holder = nil
+          return nil
+        end
+
+        candidate = Scope.normalize_holder(raw)
+        candidate_key = holder_identity(candidate)
+        if @ancestors.include?(candidate_key)
+          raise ConfigurationError,
+                "Circular capacity parent chain detected at #{candidate_key.join(":")}"
+        end
+
+        @parent_holder = candidate
       end
 
       def parent_policy
         return @parent_policy if @parent_policy
 
         parent = parent_holder
-        @parent_policy = parent ? self.class.new(parent) : nil
+        @parent_policy = parent ? self.class.new(parent, ancestors: @ancestors | [holder_identity(parent)]) : nil
       end
 
       def time_zone
@@ -64,7 +78,7 @@ module ActsAtCapacity
         parts = [min_lead_time, parent_policy&.effective_min_lead_time, extra_lead_time].compact
         return nil if parts.empty?
 
-        parts.sum
+        [parts.sum, 0.seconds].max
       end
 
       def min_lead_days
@@ -90,9 +104,23 @@ module ActsAtCapacity
         !!@config[:skip_weekends]
       end
 
+      def effective_skip_weekends?
+        return true if skip_weekends? && (min_lead_days + extra_lead_days).positive?
+        return true if parent_policy&.effective_skip_weekends? && parent_policy.effective_min_lead_days.positive?
+
+        skip_weekends?
+      end
+
+      def effective_skip_closed_days?
+        return true if skip_closed_days?
+        return true if parent_policy&.effective_skip_closed_days? && parent_policy.effective_min_lead_days.positive?
+
+        false
+      end
+
       def usual_open_weekdays
         raw = @config[:usual_open_weekdays]
-        raw = raw.call(@holder) if raw.respond_to?(:call)
+        raw = raw.arity.zero? ? invoke_zero_arity(raw) : raw.call(@holder) if raw.respond_to?(:call)
         return ALL_WEEKDAYS if raw.nil?
 
         Array(raw).map(&:to_i)
@@ -109,6 +137,7 @@ module ActsAtCapacity
         local_now = now.in_time_zone(time_zone)
         current_today = local_now.to_date
         return true if target_date < current_today
+        return true if parent_policy && target_date < parent_policy.today(now)
 
         cutoff_time = cutoff_at(target_date, slot:)
         return true if cutoff_time && local_now >= cutoff_time
@@ -118,12 +147,26 @@ module ActsAtCapacity
         false
       end
 
-      def earliest_available_date(from: nil, slot: nil, now: Time.current, max_days: 365, bookable_predicate: nil)
+      def earliest_available_date(from: nil, slot: nil, now: Time.current, max_days: 365,
+                                  closed_dates: Set.new, open_predicate: nil, bookable_predicate: nil)
         start_date = (from || today(now)).to_date
+        if effective_min_lead_days.positive?
+          predicate = open_predicate || build_open_predicate(closed_dates)
+          earliest_lead = BusinessDays.advance(
+            from: today(now),
+            days: effective_min_lead_days,
+            open_predicate: predicate,
+            skip_closed_days: effective_skip_closed_days?,
+            skip_weekends: effective_skip_weekends?
+          )
+          return nil if earliest_lead.nil?
+
+          start_date = [start_date, earliest_lead].max
+        end
 
         0.upto(max_days) do |offset|
           candidate = start_date + offset
-          next if cutoff_passed?(candidate, slot:, now:)
+          next if cutoff_passed?(candidate, slot:, now:, closed_dates:, open_predicate:)
           next if bookable_predicate && !bookable_predicate.call(candidate)
 
           return candidate
@@ -133,6 +176,12 @@ module ActsAtCapacity
       end
 
       private
+
+      def holder_identity(holder)
+        Scope.extract_holder_identity(holder)
+      rescue ArgumentError
+        [holder.class.name, holder.object_id.to_s]
+      end
 
       def normalize_config(explicit)
         raw = if explicit
@@ -144,26 +193,25 @@ module ActsAtCapacity
       end
 
       def extract_parent_holder
+        return resolve_option_value(@config[:parent]) if @explicit_config && @config.key?(:parent)
+
         return @holder.capacity_parent if @holder.respond_to?(:capacity_parent)
 
-        spec = @config[:parent]
-        return nil if spec.nil?
-        return spec.arity.zero? ? spec.call : spec.call(@holder) if spec.respond_to?(:call)
-        return @holder.public_send(spec) if spec.is_a?(Symbol) && @holder.respond_to?(spec)
-
-        spec
+        resolve_option_value(@config[:parent])
       end
 
       def resolve_time_zone
         raw = raw_time_zone_value
         return parse_time_zone(raw) if raw && !raw.to_s.strip.empty?
 
-        return parent_policy.time_zone if parent_policy
+        return parent_policy.time_zone if @explicit_config && @config.key?(:parent) && parent_policy
 
         if @holder.respond_to?(:capacity_time_zone)
           fallback = @holder.capacity_time_zone
           return parse_time_zone(fallback) if fallback && !fallback.to_s.strip.empty?
         end
+
+        return parent_policy.time_zone if parent_policy
 
         parse_time_zone(ActsAtCapacity.configuration.default_time_zone || "UTC")
       end
@@ -171,10 +219,28 @@ module ActsAtCapacity
       def raw_time_zone_value
         spec = @config[:time_zone]
         return nil if spec.nil?
-        return spec.arity.zero? ? spec.call : spec.call(@holder) if spec.respond_to?(:call)
+        return spec.name if spec.is_a?(ActiveSupport::TimeZone)
+
+        resolve_option_value(spec)
+      end
+
+      def resolve_option_value(spec)
+        return nil if spec.nil?
+        if spec.respond_to?(:call)
+          return spec.arity.zero? ? invoke_zero_arity(spec) : spec.call(@holder)
+        end
         return @holder.public_send(spec) if spec.is_a?(Symbol) && @holder.respond_to?(spec)
 
-        spec unless spec.is_a?(Symbol)
+        if spec.is_a?(Symbol)
+          raise ConfigurationError,
+                "Holder #{@holder.class.name} does not respond to #{spec.inspect}"
+        end
+
+        spec
+      end
+
+      def invoke_zero_arity(proc_obj)
+        @holder.is_a?(GlobalHolder) ? proc_obj.call : @holder.instance_exec(&proc_obj)
       end
 
       def parse_time_zone(value)
@@ -196,7 +262,15 @@ module ActsAtCapacity
       def resolve_cutoff_spec(spec, date, slot:)
         case spec
         when Hash
-          entry = spec.key?(date.wday) ? spec[date.wday] : (spec[:default] || spec["default"])
+          entry = if spec.key?(date.wday)
+                    spec[date.wday]
+                  elsif spec.key?(date.wday.to_s)
+                    spec[date.wday.to_s]
+                  elsif spec.key?(:default)
+                    spec[:default]
+                  else
+                    spec["default"]
+                  end
           entry.nil? ? nil : resolve_cutoff_spec(entry, date, slot:)
         when Proc
           coerce_cutoff_result(spec.call(date:, slot:, holder: @holder), date)
@@ -252,8 +326,8 @@ module ActsAtCapacity
           from: current_today,
           days: lead_days,
           open_predicate: predicate,
-          skip_closed_days: skip_closed_days?,
-          skip_weekends: skip_weekends?
+          skip_closed_days: effective_skip_closed_days?,
+          skip_weekends: effective_skip_weekends?
         )
         return true if earliest.nil?
 

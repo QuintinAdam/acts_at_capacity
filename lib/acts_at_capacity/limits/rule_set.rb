@@ -5,7 +5,7 @@ module ActsAtCapacity
     # Batch-loads all Rule rows for a holder (and optional date range) in a single
     # SQL query and resolves effective rules according to strict precedence:
     #   1. Specific date rule (rule_kind == "date")
-    #   2. Named window rule (rule_kind == "window"): highest priority, narrowest span, newest id
+    #   2. Named window rule (rule_kind == "window"): highest priority, narrowest span, newest created_at, highest id
     #   3. Weekday default rule (rule_kind == "weekday")
     #   4. Unlimited (nil)
     class RuleSet
@@ -30,6 +30,20 @@ module ActsAtCapacity
         @window_rules = {}
         @weekday_rules = {}
         load_rules!
+      end
+
+      # Shared window-rule comparator: highest priority, narrowest span, newest created_at, highest id.
+      def self.window_sort_key(rule)
+        created = rule.created_at || Time.at(0).utc
+        [-rule.priority, rule.span_days, -created.to_r, -(rule.id || 0)]
+      end
+
+      def in_range?(date)
+        target_date = self.class.coerce_date(date)
+        return false if @from && target_date < @from
+        return false if @to && target_date > @to
+
+        true
       end
 
       def reload!
@@ -121,7 +135,7 @@ module ActsAtCapacity
         end
 
         @window_rules.each_value do |entries|
-          entries.sort_by! { |r| [-r.priority, r.span_days, -(r.rule.id || 0)] }
+          entries.sort_by! { |r| self.class.window_sort_key(r.rule) }
         end
       end
 

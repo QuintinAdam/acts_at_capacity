@@ -309,4 +309,94 @@ class ConcurrencyStressTest < ActsAtCapacity::TestCase
     assert_equal 2, total_delta
     assert_balanced(@location, label: "Location")
   end
+
+  # Scenario 8: Cross-date idempotency storm (same key racing on Date A vs Date B)
+  test "8. cross-date idempotency storm never raises unhandled RecordNotUnique or RecordInvalid" do
+    @proxy.set_date_cap!(@date_a, 10)
+    @proxy.set_date_cap!(@date_b, 10)
+    key = "storm-cross-date-idem"
+
+    results, errors, elapsed_ms = run_synchronized(20) do |idx|
+      target = idx.even? ? @date_a : @date_b
+      @proxy.claim_capacity!(date: target, weight: 1, idempotency_key: key, actor: "thread:#{idx}")
+    end
+
+    succeeded = results.compact
+    failed = errors.compact
+    conflicts, other_errors = failed.partition { |e| e.is_a?(ActsAtCapacity::IdempotencyConflictError) }
+    reservations = ActsAtCapacity::Reservation.where(idempotency_key: key).to_a
+
+    log_benchmark("cross-date idempotency", elapsed_ms,
+                  "ok=#{succeeded.size} conflicts=#{conflicts.size} " \
+                  "rows=#{reservations.size} other=#{other_errors.size}")
+
+    assert_empty other_errors, "Unexpected errors: #{other_errors.map { |e| "#{e.class}: #{e.message}" }}"
+    assert_equal 1, reservations.size
+    assert_equal 1, succeeded.map(&:id).uniq.size
+    assert_equal 20, succeeded.size + conflicts.size
+    assert_balanced(@location, label: "Location")
+  end
+
+  # Scenario 9: Concurrent reschedule! + adjust_weight! on the same reservation
+  test "9. concurrent reschedule and adjust_weight never bypass target cap" do
+    @proxy.set_date_cap!(@date_a, 10)
+    @proxy.set_date_cap!(@date_b, 5)
+    res = @proxy.claim_capacity!(date: @date_a, weight: 2, actor: "seed")
+
+    # Add existing weight of 3 on date_b so only 2 units remain on date_b (total cap = 5).
+    @proxy.claim_capacity!(date: @date_b, weight: 3, actor: "blocker")
+
+    _results, errors, elapsed_ms = run_synchronized(16) do |idx|
+      if idx.even?
+        res.reschedule!(to_date: @date_b, actor: "move:#{idx}")
+      else
+        res.adjust_weight!(new_weight: 4, actor: "grow:#{idx}")
+      end
+    end
+
+    other_errors = errors.compact.reject do |e|
+      e.is_a?(ActsAtCapacity::CapacityExceededError) || e.is_a?(ActsAtCapacity::LockTimeoutError)
+    end
+    weight_a = active_confirmed_weight(@location, @date_a)
+    weight_b = active_confirmed_weight(@location, @date_b)
+
+    log_benchmark("reschedule vs adjust_weight", elapsed_ms,
+                  "A=#{weight_a}/10 B=#{weight_b}/5 other=#{other_errors.size}")
+
+    assert_empty other_errors, "Unexpected errors: #{other_errors.map { |e| "#{e.class}: #{e.message}" }}"
+    assert_operator weight_a, :<=, 10
+    assert_operator weight_b, :<=, 5
+    assert_balanced(@location, label: "Location")
+  end
+
+  # Scenario 10: Concurrent ExpirySweep(batch_size: 1) on cascading parent+child holds
+  test "10. concurrent ExpirySweep on cascading parent-child holds leaves zero orphaned children" do
+    zone = Zone.create!(location: @location, name: "Cascade Sweep Zone")
+    zone_proxy = ActsAtCapacity.for(zone)
+    @proxy.set_date_cap!(@date_a, 20)
+    zone_proxy.set_date_cap!(@date_a, 20)
+
+    base_time = Time.current.change(usec: 0)
+    holds = Array.new(8) do |i|
+      zone_proxy.claim_hold!(date: @date_a, weight: 1, ttl: 5.seconds, now: base_time, actor: "seed:#{i}")
+    end
+    sweep_time = base_time + 10.seconds
+
+    results, errors, elapsed_ms = run_synchronized(6) do |_idx|
+      ActsAtCapacity.expire_holds!(batch_size: 1, now: sweep_time)
+    end
+
+    total_reported = results.compact.sum
+    log_benchmark("cascading expiry sweep", elapsed_ms,
+                  "reported=#{total_reported} expected=#{holds.size * 2}")
+
+    assert_empty errors.compact, "Unexpected errors: #{errors.compact.map { |e| "#{e.class}: #{e.message}" }}"
+    assert_equal holds.size * 2, total_reported
+    holds.each do |hold|
+      assert_predicate hold.reload, :expired?
+      assert_predicate hold.parent_reservation.reload, :expired?
+    end
+    assert_balanced(@location, label: "Location")
+    assert_balanced(zone, label: "Zone")
+  end
 end
