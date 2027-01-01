@@ -1,0 +1,74 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+module ActsAtCapacity
+  module Cutoffs
+    class TimezoneDstTest < ActsAtCapacity::TestCase
+      def setup
+        super
+        @location = Location.create!(name: "NYC Hub", time_zone: "America/New_York")
+        @policy = Policy.new(@location, config: { time_zone: :time_zone, cutoff: "14:00" })
+      end
+
+      def test_today_differs_from_utc_near_midnight
+        # 2027-01-15 03:00 UTC is still 2027-01-14 22:00 EST in New York
+        now = Time.utc(2027, 1, 15, 3, 0, 0)
+
+        assert_equal Date.new(2027, 1, 14), @policy.today(now)
+        assert_not @policy.cutoff_passed?(Date.new(2027, 1, 15), now:)
+      end
+
+      def test_spring_forward_dst_transition
+        # US DST springs forward on 2027-03-14 (EST -05:00 -> EDT -04:00)
+        day_before = Date.new(2027, 3, 13)
+        dst_day = Date.new(2027, 3, 14)
+
+        assert_equal Time.utc(2027, 3, 13, 19, 0, 0), @policy.cutoff_at(day_before).utc
+        assert_equal Time.utc(2027, 3, 14, 18, 0, 0), @policy.cutoff_at(dst_day).utc
+
+        # Non-existent 02:30 local time resolves safely without raising
+        early_policy = Policy.new(@location, config: { time_zone: :time_zone, cutoff: "02:30" })
+        spring_cutoff = early_policy.cutoff_at(dst_day)
+
+        assert_equal "America/New_York", spring_cutoff.time_zone.name
+        assert_equal dst_day, spring_cutoff.to_date
+        assert_equal 3, spring_cutoff.hour
+        assert_equal 30, spring_cutoff.min
+      end
+
+      def test_fall_back_dst_transition
+        # US DST falls back on 2027-11-07 (EDT -04:00 -> EST -05:00)
+        day_before = Date.new(2027, 11, 6)
+        dst_day = Date.new(2027, 11, 7)
+
+        assert_equal Time.utc(2027, 11, 6, 18, 0, 0), @policy.cutoff_at(day_before).utc
+        assert_equal Time.utc(2027, 11, 7, 19, 0, 0), @policy.cutoff_at(dst_day).utc
+
+        # Ambiguous 01:30 local time resolves deterministically without raising
+        early_policy = Policy.new(@location, config: { time_zone: :time_zone, cutoff: "01:30" })
+        fall_cutoff = early_policy.cutoff_at(dst_day)
+
+        assert_equal "America/New_York", fall_cutoff.time_zone.name
+        assert_equal dst_day, fall_cutoff.to_date
+        assert_equal 1, fall_cutoff.hour
+        assert_equal 30, fall_cutoff.min
+      end
+
+      def test_parent_and_child_in_different_time_zones_pick_earlier_instant
+        parent = Location.create!(name: "East Hub", time_zone: "America/New_York")
+        child = Zone.create!(location: parent, name: "West Zone", time_zone: "America/Los_Angeles")
+        # Both say 14:00 local; East 14:00 EDT (18:00 UTC) is 3 hours earlier than West 14:00 PDT (21:00 UTC)
+        parent.acts_at_capacity_config[:cutoff] = "14:00"
+        child.acts_at_capacity_config[:cutoff] = "14:00"
+
+        date = Date.new(2027, 7, 15)
+        cutoff = Policy.new(child).cutoff_at(date)
+
+        assert_equal Time.utc(2027, 7, 15, 18, 0, 0), cutoff.utc
+        assert_equal "America/Los_Angeles", cutoff.time_zone.name
+        assert_equal 11, cutoff.hour
+      end
+    end
+  end
+end
