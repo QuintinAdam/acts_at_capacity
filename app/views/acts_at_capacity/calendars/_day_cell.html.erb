@@ -1,0 +1,58 @@
+<% if day.present? %>
+  <div class="<%= aac_day_state_class(day) %>"
+       data-date="<%= day.date.iso8601 %>"
+       data-state="<%= day.state %>">
+    <div class="aac-day-top">
+      <span class="aac-day-num"><%= day.date.day %></span>
+      <span class="aac-state-tag"><%= aac_state_label(day.state) %></span>
+    </div>
+
+    <div class="aac-day-metrics">
+      <% if day.cap.nil? %>
+        <span class="aac-cap-text"><%= day.used %> / &infin;</span>
+      <% elsif day.cap.zero? %>
+        <span class="aac-cap-text">CAP 0</span>
+      <% else %>
+        <span class="aac-cap-text"><%= day.used %> / <%= day.cap %></span>
+        <div class="aac-meter" aria-hidden="true">
+          <div class="aac-meter-fill" style="width: <%= aac_utilization_percent(day) %>%"></div>
+        </div>
+      <% end %>
+      <% if day.respond_to?(:over?) && day.over? %>
+        <span class="aac-over-badge">+<%= day.overflow %> OVER</span>
+      <% end %>
+    </div>
+
+    <div class="aac-day-actions">
+      <% if day.respond_to?(:toggle_action) && day.toggle_action.present? %>
+        <%= button_to aac_toggle_label(day.toggle_action),
+                      acts_at_capacity.toggle_exception_path,
+                      method: :post,
+                      params: { holder_key: holder_key, date: day.date.iso8601, slot: slot },
+                      class: "aac-mini-btn",
+                      data: { action: "click->capacity#markBusy" } %>
+      <% end %>
+      <%= form_with url: acts_at_capacity.upsert_date_rule_path,
+                    method: :post,
+                    class: "aac-mini-cap-form" do %>
+        <%= hidden_field_tag :holder_key, holder_key %>
+        <%= hidden_field_tag :date, day.date.iso8601 %>
+        <%= hidden_field_tag :slot, slot %>
+        <%= number_field_tag :cap,
+                             day.cap,
+                             min: 0,
+                             placeholder: "cap",
+                             aria: { label: "Cap for #{day.date.iso8601}" },
+                             class: "aac-mini-input" %>
+        <%= submit_tag "Set", class: "aac-mini-btn aac-mini-btn-set" %>
+      <% end %>
+    </div>
+  </div>
+<% else %>
+  <div class="aac-day aac-state-open" data-date="<%= date.iso8601 %>">
+    <div class="aac-day-top">
+      <span class="aac-day-num"><%= date.day %></span>
+      <span class="aac-state-tag">&mdash;</span>
+    </div>
+  </div>
+<% end %>

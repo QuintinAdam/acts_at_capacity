@@ -1,0 +1,62 @@
+<%
+  resolved_month = local_assigns[:month] || Date.current.beginning_of_month
+  resolved_slot = local_assigns[:slot]
+  resolved_holder = local_assigns[:holder] || :global
+  resolved_key = local_assigns[:holder_key] || aac_holder_key(resolved_holder)
+  resolved_calendar = local_assigns[:calendar]
+  months_to_render = resolved_calendar.respond_to?(:months) && resolved_calendar.months.present? ? resolved_calendar.months : [resolved_month]
+  prev_month = (resolved_month << 1).strftime("%Y-%m")
+  next_month = (resolved_month >> 1).strftime("%Y-%m")
+%>
+<turbo-frame id="aac_calendar_frame">
+  <div class="aac-calendar-shell" data-controller="capacity">
+    <div class="aac-calendar-toolbar">
+      <div class="aac-month-nav">
+        <%= link_to "Prev",
+                    acts_at_capacity.calendar_path(resolved_key, month: prev_month, slot: resolved_slot),
+                    class: "aac-btn aac-btn-ghost" %>
+        <span class="aac-month-label"><%= resolved_month.strftime("%B %Y") %></span>
+        <%= link_to "Next",
+                    acts_at_capacity.calendar_path(resolved_key, month: next_month, slot: resolved_slot),
+                    class: "aac-btn aac-btn-ghost" %>
+      </div>
+
+      <div class="aac-legend" aria-label="State legend">
+        <span class="aac-legend-item"><i class="aac-swatch aac-swatch-open"></i>Open</span>
+        <span class="aac-legend-item"><i class="aac-swatch aac-swatch-held"></i>Cutoff / Tight</span>
+        <span class="aac-legend-item"><i class="aac-swatch aac-swatch-closed"></i>Closed / Full</span>
+      </div>
+    </div>
+
+    <% months_to_render.each do |month_start| %>
+      <div class="aac-month-block">
+        <% if months_to_render.size > 1 %>
+          <h2 class="aac-month-subhead"><%= month_start.strftime("%B %Y") %></h2>
+        <% end %>
+
+        <div class="aac-grid-header" role="row">
+          <% aac_weekday_headers.each do |wday_name| %>
+            <div class="aac-wday" role="columnheader"><%= wday_name.upcase %></div>
+          <% end %>
+        </div>
+
+        <div class="aac-grid" role="grid">
+          <% aac_month_weeks(month_start).each do |week| %>
+            <% week.each do |date| %>
+              <% if date.month == month_start.month %>
+                <% day = resolved_calendar.respond_to?(:day) ? resolved_calendar.day(date) : nil %>
+                <%= render "acts_at_capacity/calendars/day_cell",
+                           day: day,
+                           date: date,
+                           holder_key: resolved_key,
+                           slot: resolved_slot %>
+              <% else %>
+                <div class="aac-day aac-day-pad" aria-hidden="true"></div>
+              <% end %>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</turbo-frame>

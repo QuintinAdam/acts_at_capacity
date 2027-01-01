@@ -1,0 +1,31 @@
+# frozen_string_literal: true
+
+ActsAtCapacity.configure do |config|
+  # Multi-tenancy mode: :none | :column | :schema
+  config.tenancy = :none
+  config.current_tenant = -> { nil }
+  config.tenant_key = -> { nil }
+
+  # Locking adapter: :auto | :postgres_advisory | :sqlite_immediate | :mysql_bucket
+  config.lock_adapter = :auto
+  config.lock_timeout = 5.seconds
+
+  # Defaults
+  config.default_time_zone = "UTC"
+  config.default_hold_ttl = 15.minutes
+  config.default_low_capacity_threshold = 0.8
+  config.require_force_reason = true
+
+  # Optional pricing/surge resolver hook (zero money-gem dependency)
+  # config.pricing_resolver = ->(holder:, date:, slot:, day:) { nil }
+
+  # Lifecycle callbacks — always fired strictly after transaction commit
+  # config.on_threshold_reached { |event| }
+  # config.on_sold_out          { |event| }
+  # config.on_hold_expired      { |event| }
+  # config.on_forced_override   { |event| }
+
+  # Optional mountable Engine admin authentication (fail-closed by default)
+  # Configure this before mounting ActsAtCapacity::Engine in config/routes.rb.
+  config.authenticate_admin = ->(controller) { controller.head(:forbidden) }
+end

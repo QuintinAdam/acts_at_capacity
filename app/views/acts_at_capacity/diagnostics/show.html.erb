@@ -1,0 +1,142 @@
+<section class="aac-page-header">
+  <div>
+    <p class="aac-eyebrow">SYSTEM OVERVIEW</p>
+    <h1 class="aac-title">Capacity Diagnostics</h1>
+  </div>
+  <div>
+    <%= link_to "Open Global Calendar", calendar_path("global"), class: "aac-btn aac-btn-primary" %>
+  </div>
+</section>
+
+<section class="aac-kpi-grid" aria-label="Capacity metrics">
+  <div class="aac-kpi">
+    <span class="aac-kpi-label">RULES</span>
+    <span class="aac-kpi-val"><%= @rules_count %></span>
+  </div>
+  <div class="aac-kpi">
+    <span class="aac-kpi-label">EXCEPTIONS</span>
+    <span class="aac-kpi-val"><%= @exceptions_count %></span>
+  </div>
+  <div class="aac-kpi aac-kpi-emerald">
+    <span class="aac-kpi-label">CONFIRMED</span>
+    <span class="aac-kpi-val"><%= @confirmed_count %></span>
+  </div>
+  <div class="aac-kpi aac-kpi-amber">
+    <span class="aac-kpi-label">ACTIVE HOLDS</span>
+    <span class="aac-kpi-val"><%= @active_holds_count %></span>
+  </div>
+  <div class="aac-kpi">
+    <span class="aac-kpi-label">EXPIRED PENDING</span>
+    <span class="aac-kpi-val"><%= @expired_holds_count %></span>
+  </div>
+  <div class="aac-kpi aac-kpi-crimson">
+    <span class="aac-kpi-label">FORCED</span>
+    <span class="aac-kpi-val"><%= @forced_count %></span>
+  </div>
+  <div class="aac-kpi">
+    <span class="aac-kpi-label">LEDGER ENTRIES</span>
+    <span class="aac-kpi-val"><%= @ledger_count %></span>
+  </div>
+</section>
+
+<section class="aac-panel">
+  <h2 class="aac-panel-title">Tracked Holders</h2>
+  <% if @holders.any? %>
+    <div class="aac-holder-list">
+      <% @holders.each do |holder_type, holder_id| %>
+        <% key = aac_holder_key(holder_type, holder_id) %>
+        <%= link_to key, calendar_path(key), class: "aac-pill" %>
+      <% end %>
+    </div>
+  <% else %>
+    <p class="aac-muted">No capacity rules, exceptions, or reservations recorded yet.</p>
+  <% end %>
+</section>
+
+<section class="aac-panel">
+  <h2 class="aac-panel-title">Over-Capacity Days</h2>
+  <% if @over_days.any? %>
+    <table class="aac-table">
+      <thead>
+        <tr>
+          <th>Holder</th>
+          <th>Date</th>
+          <th>Slot</th>
+          <th>Used / Cap</th>
+          <th>Overflow</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @over_days.each do |row| %>
+          <tr>
+            <td><%= aac_holder_key(row[:holder_type], row[:holder_id]) %></td>
+            <td class="aac-mono"><%= row[:date].iso8601 %></td>
+            <td><%= row[:slot] || "all-day" %></td>
+            <td class="aac-mono"><%= row[:used] %> / <%= row[:cap] %></td>
+            <td><span class="aac-over-badge">+<%= row[:overflow] %></span></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="aac-muted">All tracked upcoming dates are within capacity.</p>
+  <% end %>
+</section>
+
+<section class="aac-split">
+  <div class="aac-panel">
+    <h2 class="aac-panel-title">Active Holds</h2>
+    <% if @active_holds.any? %>
+      <table class="aac-table">
+        <thead>
+          <tr>
+            <th>Holder</th>
+            <th>Date</th>
+            <th>Weight</th>
+            <th>Expires</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @active_holds.each do |hold| %>
+            <tr>
+              <td><%= aac_holder_key(hold.holder_type, hold.holder_id) %></td>
+              <td class="aac-mono"><%= hold.date.iso8601 %></td>
+              <td class="aac-mono"><%= hold.weight %></td>
+              <td class="aac-mono"><%= hold.expires_at&.utc&.strftime("%H:%M:%S UTC") %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% else %>
+      <p class="aac-muted">No active checkout holds.</p>
+    <% end %>
+  </div>
+
+  <div class="aac-panel">
+    <h2 class="aac-panel-title">Recent Forced Overrides</h2>
+    <% if @forced_overrides.any? %>
+      <table class="aac-table">
+        <thead>
+          <tr>
+            <th>Holder</th>
+            <th>Date</th>
+            <th>Weight</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @forced_overrides.each do |res| %>
+            <tr>
+              <td><%= aac_holder_key(res.holder_type, res.holder_id) %></td>
+              <td class="aac-mono"><%= res.date.iso8601 %></td>
+              <td class="aac-mono"><%= res.weight %></td>
+              <td><%= res.force_reason || "—" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% else %>
+      <p class="aac-muted">No forced overrides recorded.</p>
+    <% end %>
+  </div>
+</section>
