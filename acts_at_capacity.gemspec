@@ -15,15 +15,16 @@ Gem::Specification.new do |spec|
     hierarchical parent/child exceptions, timezone-aware cutoff and lead-time rules, and
     race-condition-proof atomic reservations with TTL checkout holds and an append-only ledger.
   DESC
-  spec.homepage = "https://github.com/QuintinAdam/acts_at_capacity"
+  spec.homepage = "https://quintinadam.github.io/acts_at_capacity/guide/"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.2.0"
 
+  repo_url = "https://github.com/QuintinAdam/acts_at_capacity"
   spec.metadata["homepage_uri"] = spec.homepage
-  spec.metadata["source_code_uri"] = spec.homepage
-  spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/main/CHANGELOG.md"
-  spec.metadata["bug_tracker_uri"] = "#{spec.homepage}/issues"
-  spec.metadata["documentation_uri"] = "https://quintinadam.github.io/acts_at_capacity/guide/"
+  spec.metadata["source_code_uri"] = repo_url
+  spec.metadata["changelog_uri"] = "#{repo_url}/blob/main/CHANGELOG.md"
+  spec.metadata["bug_tracker_uri"] = "#{repo_url}/issues"
+  spec.metadata["documentation_uri"] = "#{repo_url}/wiki"
   spec.metadata["rubygems_mfa_required"] = "true"
 
   spec.files = Dir.glob(
