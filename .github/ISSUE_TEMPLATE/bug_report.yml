@@ -1,0 +1,56 @@
+name: Bug Report
+description: Report a bug in acts_at_capacity (locking, calendars, cutoffs, holds, ledger, or Engine UI)
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For security vulnerabilities, please use **GitHub Security Advisories** instead of opening a public issue.
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database Adapter
+      options:
+        - PostgreSQL (17 / 18)
+        - SQLite 3 (WAL)
+        - MySQL 8 / Trilogy
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: tenancy
+    attributes:
+      label: Tenancy Mode
+      options:
+        - ":none (single-tenant)"
+        - ":column (shared schema)"
+        - ":schema (schema-per-tenant)"
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Ruby, Rails & Gem Versions
+      placeholder: "e.g., Ruby 3.4.1 / Rails 8.0.1 / acts_at_capacity 0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Include model macro options, rule/exception setup, and the claim or calendar call that triggered the issue.
+      render: ruby
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Stack trace / reconciliation output (optional)
+      description: Paste relevant errors, SQL logs, or `capacity_ledger.reconcile` output. Do not include secrets or PII.

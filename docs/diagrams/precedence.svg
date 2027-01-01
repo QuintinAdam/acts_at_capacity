@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="acts_at_capacity cap resolution precedence diagram">
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#161B22" stroke-width="1"/>
+    </pattern>
+    <marker id="arrowAmber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="#F59E0B"/>
+    </marker>
+    <marker id="arrowSteel" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="#8B949E"/>
+    </marker>
+    <marker id="arrowCrimson" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="#E11D48"/>
+    </marker>
+    <marker id="arrowEmerald" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,1 L7,4 L0,7 Z" fill="#10B981"/>
+    </marker>
+    <clipPath id="clipCalloutTop">
+      <rect x="0" y="0" width="344" height="32" rx="10"/>
+    </clipPath>
+    <clipPath id="clipCardLeft">
+      <rect x="52" y="0" width="580" height="82" rx="8"/>
+    </clipPath>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="0" y="0" width="1200" height="660" rx="16" fill="#0D1117"/>
+  <rect x="0" y="0" width="1200" height="660" rx="16" fill="url(#grid)"/>
+  <rect x="1" y="1" width="1198" height="658" rx="15" fill="none" stroke="#2A313C" stroke-width="2"/>
+
+  <!-- Top Swiss-Rail tri-color stripe -->
+  <rect x="1" y="1" width="400" height="4" fill="#10B981"/>
+  <rect x="401" y="1" width="400" height="4" fill="#F59E0B"/>
+  <rect x="801" y="1" width="398" height="4" fill="#E11D48"/>
+
+  <!-- Header -->
+  <text x="52" y="54" font-family="Menlo, Monaco, monospace" font-size="11" font-weight="700" fill="#F59E0B" letter-spacing="2.2">ACTS_AT_CAPACITY · LIMITS RESOLVER</text>
+  <text x="52" y="88" font-family="Helvetica Neue, Arial, sans-serif" font-size="30" font-weight="700" fill="#F6F4EF" letter-spacing="-0.4">Cap Resolution Precedence</text>
+  <text x="52" y="112" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#8B949E">First matching rule wins inside the transaction lock boundary. Evaluated per holder, date, and optional slot.</text>
+  <line x1="52" y1="132" x2="1148" y2="132" stroke="#21262D" stroke-width="1"/>
+
+  <!-- Vertical spine on left side -->
+  <line x1="88" y1="196" x2="88" y2="546" stroke="#2A313C" stroke-width="2" stroke-dasharray="4 4"/>
+
+  <!-- STEP 1: Specific Date Cap -->
+  <g transform="translate(52, 160)">
+    <rect x="74" y="0" width="558" height="82" rx="8" fill="#161B22" stroke="#2A313C" stroke-width="1.5"/>
+    <path d="M 82 0 L 74 0 L 74 82 L 82 82 Z" fill="#10B981" opacity="0"/>
+    <rect x="74" y="4" width="5" height="74" rx="2" fill="#10B981"/>
+    <!-- Priority node -->
+    <circle cx="36" cy="41" r="18" fill="#0D1117" stroke="#10B981" stroke-width="2.5"/>
+    <text x="36" y="46" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="13" font-weight="700" fill="#10B981">1</text>
+    <line x1="54" y1="41" x2="74" y2="41" stroke="#10B981" stroke-width="1.5"/>
+
+    <rect x="96" y="14" width="106" height="19" rx="3" fill="#10B981" fill-opacity="0.14"/>
+    <text x="104" y="27" font-family="Menlo, Monaco, monospace" font-size="10" font-weight="700" fill="#10B981" letter-spacing="0.8">HIGHEST · DATE</text>
+    <text x="214" y="28" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">rule_kind: "date"</text>
+
+    <text x="96" y="51" font-family="Helvetica Neue, Arial, sans-serif" font-size="19" font-weight="700" fill="#F6F4EF">Specific Date Cap</text>
+    <text x="96" y="70" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#8B949E">Exact calendar date override — holidays, flash peaks, maintenance blocks.</text>
+
+    <!-- Example chip -->
+    <rect x="470" y="24" width="144" height="34" rx="5" fill="#0D1117" stroke="#2A313C" stroke-width="1"/>
+    <text x="542" y="45" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="11.5" fill="#F6F4EF">2027-05-24 → 40</text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <text x="128" y="258" font-family="Menlo, Monaco, monospace" font-size="10" fill="#8B949E">no match ↓</text>
+
+  <!-- STEP 2: Named Window Cap -->
+  <g transform="translate(88, 268)">
+    <rect x="52" y="0" width="580" height="82" rx="8" fill="#161B22" stroke="#2A313C" stroke-width="1.5"/>
+    <rect x="52" y="4" width="5" height="74" rx="2" fill="#F59E0B"/>
+    <circle cx="0" cy="41" r="18" fill="#0D1117" stroke="#F59E0B" stroke-width="2.5"/>
+    <text x="0" y="46" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="13" font-weight="700" fill="#F59E0B">2</text>
+    <line x1="18" y1="41" x2="52" y2="41" stroke="#F59E0B" stroke-width="1.5"/>
+
+    <rect x="74" y="14" width="96" height="19" rx="3" fill="#F59E0B" fill-opacity="0.14"/>
+    <text x="82" y="27" font-family="Menlo, Monaco, monospace" font-size="10" font-weight="700" fill="#F59E0B" letter-spacing="0.8">DATE WINDOW</text>
+    <text x="182" y="28" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">priority DESC, narrowest span ASC</text>
+
+    <text x="74" y="51" font-family="Helvetica Neue, Arial, sans-serif" font-size="19" font-weight="700" fill="#F6F4EF">Named Window Cap</text>
+    <text x="74" y="70" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#8B949E">Seasonal campaigns or blackout ranges; ties break to shortest date span.</text>
+
+    <rect x="470" y="24" width="144" height="34" rx="5" fill="#0D1117" stroke="#2A313C" stroke-width="1"/>
+    <text x="542" y="45" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="11.5" fill="#F6F4EF">May 18–26 → 28</text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <text x="164" y="366" font-family="Menlo, Monaco, monospace" font-size="10" fill="#8B949E">no match ↓</text>
+
+  <!-- STEP 3: Weekday Default -->
+  <g transform="translate(124, 376)">
+    <rect x="52" y="0" width="580" height="82" rx="8" fill="#161B22" stroke="#2A313C" stroke-width="1.5"/>
+    <rect x="52" y="4" width="5" height="74" rx="2" fill="#8B949E"/>
+    <circle cx="-36" cy="41" r="18" fill="#0D1117" stroke="#8B949E" stroke-width="2.5"/>
+    <text x="-36" y="46" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="13" font-weight="700" fill="#F6F4EF">3</text>
+    <line x1="-18" y1="41" x2="52" y2="41" stroke="#8B949E" stroke-width="1.5"/>
+
+    <rect x="74" y="14" width="90" height="19" rx="3" fill="#8B949E" fill-opacity="0.16"/>
+    <text x="82" y="27" font-family="Menlo, Monaco, monospace" font-size="10" font-weight="700" fill="#F6F4EF" letter-spacing="0.8">WEEKDAY 0..6</text>
+    <text x="176" y="28" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">rule_kind: "weekday"</text>
+
+    <text x="74" y="51" font-family="Helvetica Neue, Arial, sans-serif" font-size="19" font-weight="700" fill="#F6F4EF">Weekday Default</text>
+    <text x="74" y="70" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#8B949E">Recurring baseline per weekday (0 = Sunday … 6 = Saturday).</text>
+
+    <rect x="470" y="24" width="144" height="34" rx="5" fill="#0D1117" stroke="#2A313C" stroke-width="1"/>
+    <text x="542" y="45" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="11.5" fill="#F6F4EF">Mon–Sat → 20</text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <text x="200" y="474" font-family="Menlo, Monaco, monospace" font-size="10" fill="#8B949E">no match ↓</text>
+
+  <!-- STEP 4: Unlimited -->
+  <g transform="translate(160, 484)">
+    <rect x="52" y="0" width="544" height="76" rx="8" fill="#161B22" stroke="#2A313C" stroke-width="1.5" stroke-dasharray="5 3"/>
+    <rect x="52" y="4" width="5" height="68" rx="2" fill="#484F58"/>
+    <circle cx="-72" cy="38" r="18" fill="#0D1117" stroke="#484F58" stroke-width="2.5"/>
+    <text x="-72" y="43" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="13" font-weight="700" fill="#8B949E">4</text>
+    <line x1="-54" y1="38" x2="52" y2="38" stroke="#484F58" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+    <rect x="74" y="13" width="84" height="19" rx="3" fill="#21262D"/>
+    <text x="83" y="26" font-family="Menlo, Monaco, monospace" font-size="10" font-weight="700" fill="#8B949E" letter-spacing="0.8">FALLBACK</text>
+    <text x="170" y="27" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">cap: nil</text>
+
+    <text x="74" y="50" font-family="Helvetica Neue, Arial, sans-serif" font-size="19" font-weight="700" fill="#F6F4EF">Unlimited</text>
+    <text x="74" y="67" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#8B949E">No numeric ceiling enforced; reservations and ledger entries still record.</text>
+
+    <rect x="444" y="21" width="134" height="34" rx="5" fill="#0D1117" stroke="#2A313C" stroke-width="1"/>
+    <text x="511" y="42" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="11.5" fill="#8B949E">cap = ∞ (nil)</text>
+  </g>
+
+  <!-- RIGHT CALLOUT PANEL 1: Zero-cap explicit closed -->
+  <g transform="translate(804, 160)">
+    <rect x="0" y="0" width="344" height="162" rx="10" fill="#161B22" stroke="#E11D48" stroke-width="1.5" stroke-opacity="0.7"/>
+    <g clip-path="url(#clipCalloutTop)">
+      <rect x="0" y="0" width="344" height="5" fill="#E11D48"/>
+    </g>
+
+    <rect x="20" y="20" width="132" height="20" rx="3" fill="#E11D48" fill-opacity="0.16"/>
+    <text x="29" y="34" font-family="Menlo, Monaco, monospace" font-size="10" font-weight="700" fill="#E11D48" letter-spacing="0.8">EXPLICIT CLOSE</text>
+
+    <text x="20" y="64" font-family="Menlo, Monaco, monospace" font-size="22" font-weight="700" fill="#F6F4EF">cap = 0 → :closed</text>
+    <text x="20" y="88" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#8B949E">Setting cap = 0 at ANY tier explicitly closes</text>
+    <text x="20" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#8B949E">the date or slot, overriding lower defaults.</text>
+
+    <rect x="20" y="120" width="304" height="26" rx="4" fill="#0D1117" stroke="#2A313C" stroke-width="1"/>
+    <text x="32" y="137" font-family="Menlo, Monaco, monospace" font-size="11" fill="#E11D48">raises DayClosedError</text>
+  </g>
+
+  <!-- RIGHT CALLOUT PANEL 2: Slot + Whole-Day Dual Enforcement -->
+  <g transform="translate(804, 344)">
+    <rect x="0" y="0" width="344" height="216" rx="10" fill="#161B22" stroke="#2A313C" stroke-width="1.5"/>
+    <g clip-path="url(#clipCalloutTop)">
+      <rect x="0" y="0" width="344" height="5" fill="#10B981"/>
+    </g>
+
+    <rect x="20" y="20" width="166" height="20" rx="3" fill="#10B981" fill-opacity="0.14"/>
+    <text x="29" y="34" font-family="Menlo, Monaco, monospace" font-size="10" font-weight="700" fill="#10B981" letter-spacing="0.8">DUAL ENFORCEMENT</text>
+
+    <text x="20" y="62" font-family="Helvetica Neue, Arial, sans-serif" font-size="17" font-weight="700" fill="#F6F4EF">Slot + Whole-Day Checks</text>
+    <text x="20" y="81" font-family="Helvetica Neue, Arial, sans-serif" font-size="12" fill="#8B949E">Both caps must pass inside the same lock.</text>
+
+    <!-- AM & PM boxes -->
+    <rect x="20" y="98" width="142" height="40" rx="5" fill="#0D1117" stroke="#10B981" stroke-width="1.2"/>
+    <text x="91" y="115" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="10.5" font-weight="700" fill="#10B981">AM SLOT</text>
+    <text x="91" y="130" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="11" fill="#F6F4EF">used 9 / cap 12</text>
+
+    <rect x="182" y="98" width="142" height="40" rx="5" fill="#0D1117" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="253" y="115" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="10.5" font-weight="700" fill="#F59E0B">PM SLOT</text>
+    <text x="253" y="130" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="11" fill="#F6F4EF">used 10 / cap 12</text>
+
+    <!-- Arrows down to Whole Day -->
+    <line x1="91" y1="138" x2="145" y2="159" stroke="#10B981" stroke-width="1.4" marker-end="url(#arrowEmerald)"/>
+    <line x1="253" y1="138" x2="199" y2="159" stroke="#F59E0B" stroke-width="1.4" marker-end="url(#arrowAmber)"/>
+
+    <!-- Whole Day total box -->
+    <rect x="20" y="162" width="304" height="38" rx="5" fill="#0D1117" stroke="#F6F4EF" stroke-width="1.2" stroke-opacity="0.7"/>
+    <text x="34" y="185" font-family="Menlo, Monaco, monospace" font-size="11" font-weight="700" fill="#F6F4EF">WHOLE-DAY</text>
+    <text x="150" y="185" font-family="Menlo, Monaco, monospace" font-size="11" fill="#F59E0B">19 / 20  (1 left)</text>
+    <text x="310" y="185" text-anchor="end" font-family="Menlo, Monaco, monospace" font-size="10" fill="#10B981">AND</text>
+  </g>
+
+  <!-- Connector lines from left ladder toward callout panels -->
+  <line x1="684" y1="201" x2="796" y2="201" stroke="#E11D48" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowCrimson)"/>
+  <text x="740" y="193" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="9.5" fill="#E11D48">cap = 0</text>
+
+  <line x1="720" y1="309" x2="778" y2="309" stroke="#E11D48" stroke-width="1" stroke-dasharray="3 3" opacity="0.5"/>
+  <line x1="778" y1="309" x2="778" y2="201" stroke="#E11D48" stroke-width="1" stroke-dasharray="3 3" opacity="0.5"/>
+
+  <line x1="756" y1="417" x2="796" y2="417" stroke="#10B981" stroke-width="1.5" marker-end="url(#arrowEmerald)"/>
+
+  <!-- Footer rail -->
+  <line x1="52" y1="596" x2="1148" y2="596" stroke="#21262D" stroke-width="1"/>
+  <circle cx="58" cy="624" r="3.5" fill="#10B981"/>
+  <text x="70" y="628" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">Identical resolver powers <tspan fill="#F6F4EF">capacity_cap_for</tspan>, <tspan fill="#F6F4EF">Calendar::Grid</tspan>, <tspan fill="#F6F4EF">hold!</tspan>, and <tspan fill="#F6F4EF">reserve!</tspan></text>
+  <text x="1148" y="628" text-anchor="end" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">acts_at_capacity v0.1.0</text>
+</svg>

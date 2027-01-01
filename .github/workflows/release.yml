@@ -1,0 +1,87 @@
+name: Release Gem
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build & publish (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-publish:
+    name: Build gem, publish to RubyGems (OIDC), and create GitHub Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: rubygems
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby 3.4
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      - name: Verify release checks (tests, RuboCop, clean-room audit)
+        run: |
+          set -euo pipefail
+          bundle exec rake test
+          bundle exec rubocop
+          bash script/clean_room_audit.sh
+
+      - name: Build gem artifact and SHA-256 checksum
+        run: |
+          set -euo pipefail
+          mkdir -p release_dist
+          gem build acts_at_capacity.gemspec
+          mv acts_at_capacity-*.gem release_dist/
+          (cd release_dist && sha256sum acts_at_capacity-*.gem > SHA256SUMS.txt)
+          ls -lh release_dist/
+
+      - name: Configure RubyGems Trusted Publishing (OIDC)
+        uses: rubygems/configure-rubygems-credentials@v1
+
+      - name: Publish gem to RubyGems.org
+        run: |
+          set -euo pipefail
+          gem_file="$(find release_dist -maxdepth 1 -name 'acts_at_capacity-*.gem' | head -n 1)"
+          gem push "$gem_file"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          gem_file="$(find release_dist -maxdepth 1 -name 'acts_at_capacity-*.gem' | head -n 1)"
+          notes=$(cat <<EOF
+          Release **\`acts_at_capacity\` ${TAG}** — atomic capacity caps, calendars, cutoffs, and checkout holds for Rails.
+
+          ### Included Assets
+          - \`$(basename "$gem_file")\` — built Ruby gem artifact.
+          - \`SHA256SUMS.txt\` — SHA-256 verification checksum.
+
+          See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md) for full release notes and verified test/benchmark metrics.
+          EOF
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$gem_file" "release_dist/SHA256SUMS.txt" --clobber
+          else
+            gh release create "$TAG" "$gem_file" "release_dist/SHA256SUMS.txt" \
+              --title "acts_at_capacity ${TAG}" \
+              --notes "$notes" \
+              --generate-notes
+          fi

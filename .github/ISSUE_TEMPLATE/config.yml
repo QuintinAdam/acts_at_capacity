@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Interactive Guide & Recipe Hub
+    url: https://quintinadam.github.io/acts_at_capacity/guide/
+    about: Quickstart, architecture overview, verified benchmarks, and copy-paste starter recipes.
+  - name: Documentation Wiki
+    url: https://github.com/QuintinAdam/acts_at_capacity/wiki
+    about: Deep dives on precedence, concurrency locking, multi-tenancy, and agent integration.
+  - name: GitHub Discussions
+    url: https://github.com/QuintinAdam/acts_at_capacity/discussions
+    about: Architecture questions, usage patterns, and ideas before opening a feature request.
+  - name: Report a Security Vulnerability
+    url: https://github.com/QuintinAdam/acts_at_capacity/security/advisories/new
+    about: Report security issues privately via GitHub Security Advisories.

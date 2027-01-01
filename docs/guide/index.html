@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0D1117">
+  <meta name="description" content="acts_at_capacity — Atomic capacity caps, calendars, cutoffs, and checkout holds for Rails — zero oversells. Interactive guide, quickstart, architecture, benchmarks, and starter recipes.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="acts_at_capacity">
+  <meta property="og:title" content="acts_at_capacity — Interactive Guide &amp; Recipe Hub">
+  <meta property="og:description" content="Atomic capacity caps, calendars, cutoffs, and checkout holds for Rails — zero oversells.">
+  <meta property="og:url" content="https://quintinadam.github.io/acts_at_capacity/guide/">
+  <meta property="og:image" content="https://quintinadam.github.io/acts_at_capacity/hero-banner.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="acts_at_capacity — Interactive Guide &amp; Recipe Hub">
+  <meta name="twitter:description" content="Atomic capacity caps, calendars, cutoffs, and checkout holds for Rails — zero oversells.">
+  <meta name="twitter:image" content="https://quintinadam.github.io/acts_at_capacity/hero-banner.png">
+  <title>acts_at_capacity — Interactive Guide &amp; Recipe Hub</title>
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    try {
+      if (localStorage.getItem('aac.theme.v1') === 'light') {
+        document.documentElement.dataset.theme = 'light';
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', '#F6F4EF');
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    :root {
+      --bg: #F6F4EF;
+      --surface: #EDEAE2;
+      --card: #FFFFFF;
+      --code-bg: #161B22;
+      --code-ink: #F6F4EF;
+      --ink: #0D1117;
+      --muted: #57606A;
+      --border: #D5D0C5;
+      --amber: #D97706;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --emerald: #059669;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --crimson: #E11D48;
+      --crimson-soft: rgba(225, 29, 72, 0.12);
+      --steel: #6E7681;
+      --shadow: 0 12px 32px rgba(13, 17, 23, 0.08);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --card: #161B22;
+      --code-bg: #0B0F14;
+      --code-ink: #F6F4EF;
+      --ink: #F6F4EF;
+      --muted: #8B949E;
+      --border: #21262D;
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --emerald: #10B981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --crimson: #E11D48;
+      --crimson-soft: rgba(225, 29, 72, 0.16);
+      --steel: #8B949E;
+      --shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--amber); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Sticky Dispatch Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 64px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+    }
+    .brand:hover { text-decoration: none; }
+    .brand img { width: 26px; height: 26px; }
+    .brand-tag {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--amber);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--ink); text-decoration: none; }
+
+    .theme-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .theme-btn:hover { border-color: var(--amber); }
+
+    /* Hero */
+    .hero {
+      padding: 52px 0 36px;
+      border-bottom: 1px solid var(--border);
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--emerald);
+      background: var(--emerald-soft);
+      border: 1px solid color-mix(in srgb, var(--emerald) 35%, transparent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      display: inline-block;
+    }
+    .hero h1 {
+      margin: 0 0 14px;
+      font-size: clamp(32px, 5vw, 52px);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+    }
+    .hero h1 span { color: var(--amber); }
+    .hero-lead {
+      max-width: 700px;
+      font-size: clamp(16px, 2vw, 19px);
+      color: var(--muted);
+      margin: 0 0 26px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .btn:hover { text-decoration: none; transform: translateY(-1px); border-color: var(--amber); }
+    .btn-primary {
+      background: var(--amber);
+      color: #0D1117;
+      border-color: var(--amber);
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+
+    .hero-banner {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      display: block;
+    }
+
+    /* Telemetry Strip */
+    .telemetry {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin: 28px 0 0;
+    }
+    .metric-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 18px;
+    }
+    .metric-label {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .metric-value {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .metric-value.open { color: var(--emerald); }
+    .metric-value.amber { color: var(--amber); }
+    .metric-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Sections */
+    section {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-kicker {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+      margin-bottom: 8px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: clamp(24px, 3vw, 32px);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .section-desc {
+      max-width: 720px;
+      color: var(--muted);
+      margin: 0 0 28px;
+      font-size: 15px;
+    }
+
+    /* Code Blocks */
+    .code-wrap {
+      position: relative;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      border: 1px solid #21262D;
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 14px 0;
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: #161B22;
+      border-bottom: 1px solid #21262D;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 12px;
+      color: #8B949E;
+    }
+    .copy-btn {
+      appearance: none;
+      border: 1px solid #30363D;
+      background: #21262D;
+      color: #F6F4EF;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { border-color: #F59E0B; color: #F59E0B; }
+    pre {
+      margin: 0;
+      padding: 16px 18px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    /* Grid cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+    .panel h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+    .panel p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .diagram-frame {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .diagram-frame img {
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      display: block;
+    }
+    .diagram-caption {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* Recipe Switcher */
+    .recipe-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .recipe-tab {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .recipe-tab:hover { color: var(--ink); border-color: var(--amber); }
+    .recipe-tab.active {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: #0D1117;
+      font-weight: 600;
+    }
+    .recipe-pane { display: none; }
+    .recipe-pane.active { display: block; }
+
+    /* State Pills */
+    .state-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 20px;
+    }
+    .pill {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .pill-open { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 40%, transparent); background: var(--emerald-soft); }
+    .pill-amber { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 40%, transparent); background: var(--amber-soft); }
+    .pill-locked { color: var(--crimson); border-color: color-mix(in srgb, var(--crimson) 40%, transparent); background: var(--crimson-soft); }
+    .pill-muted { color: var(--muted); }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    tr:last-child td { border-bottom: none; }
+    th {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: var(--surface);
+    }
+    .mono { font-family: "IBM Plex Mono", monospace; font-size: 13px; }
+    .badge-pass {
+      display: inline-block;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+
+    .callout {
+      margin-top: 18px;
+      padding: 14px 18px;
+      border-radius: 8px;
+      border-left: 3px solid var(--amber);
+      background: var(--amber-soft);
+      font-size: 14px;
+    }
+
+    /* Footer */
+    footer {
+      padding: 36px 0 56px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    @media (max-width: 820px) {
+      .telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+    @media (max-width: 520px) {
+      .telemetry { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <img src="../assets/logo.svg" alt="acts_at_capacity logo">
+        <span>acts_at_capacity</span>
+        <span class="brand-tag">v0.1.0</span>
+      </a>
+      <nav class="nav-links" aria-label="Guide navigation">
+        <a href="#quickstart">Quickstart</a>
+        <a href="#recipes">Recipes</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="https://github.com/QuintinAdam/acts_at_capacity/wiki">Wiki</a>
+        <a href="https://github.com/QuintinAdam/acts_at_capacity">GitHub</a>
+      </nav>
+      <button type="button" class="theme-btn" id="themeToggle" aria-label="Toggle dark and light theme">LIGHT</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <div class="hero-eyebrow"><span class="status-dot"></span> Dispatch Ready · Zero Oversells · Rails &gt;= 7.1</div>
+        <h1>Atomic capacity caps &amp; holds for Rails — <span>zero oversells.</span></h1>
+        <p class="hero-lead">
+          Daily and time-slot limits, multi-month availability calendars, parent-wins exception hierarchies, timezone- and DST-aware cutoffs, TTL checkout holds, and an append-only audit ledger — with zero external infrastructure required.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#quickstart">Start in 2 Commands</a>
+          <a class="btn" href="#recipes">Browse Recipes</a>
+          <a class="btn" href="https://github.com/QuintinAdam/acts_at_capacity/wiki">Read the Wiki</a>
+          <a class="btn" href="https://github.com/QuintinAdam/acts_at_capacity">View Source</a>
+        </div>
+
+        <img class="hero-banner" src="../hero-banner.png" alt="acts_at_capacity hero banner — Swiss-rail dispatch control aesthetic">
+
+        <div class="telemetry">
+          <div class="metric-card">
+            <div class="metric-label">Unit Tests (SQLite 3)</div>
+            <div class="metric-value open">147 / 825</div>
+            <div class="metric-sub">runs / assertions · 0 failures</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Stress Suite</div>
+            <div class="metric-value open">0 Oversells</div>
+            <div class="metric-sub">7 scenarios / 103 assertions · 0 drift</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">50 Threads → 5 Slots</div>
+            <div class="metric-value amber">~97–197ms</div>
+            <div class="metric-sub">PG 18.7 (latest 197.21ms) · SQLite 69.89ms</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">RuboCop &amp; Audit</div>
+            <div class="metric-value open">0 Offenses</div>
+            <div class="metric-sub">81 files inspected · clean-room passed</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <div class="container">
+        <div class="section-kicker">01 · Quickstart</div>
+        <h2>Two commands to race-proof capacity</h2>
+        <p class="section-desc">
+          Install the gem and generate the initializer plus the 5 portable database tables (<code>rules</code>, <code>exceptions</code>, <code>reservations</code>, <code>ledger_entries</code>, and <code>lock_buckets</code>). Only <code>activemodel</code>, <code>activerecord</code>, <code>activesupport</code>, and <code>railties</code> are required.
+        </p>
+
+        <div class="code-wrap">
+          <div class="code-head">
+            <span>Terminal — Install &amp; Migrate</span>
+            <button type="button" class="copy-btn" data-copy="bundle add acts_at_capacity&#10;bin/rails g acts_at_capacity:install && bin/rails db:migrate">Copy</button>
+          </div>
+<pre><code>bundle add acts_at_capacity
+bin/rails g acts_at_capacity:install &amp;&amp; bin/rails db:migrate</code></pre>
+        </div>
+
+        <div class="grid-3" style="margin-top: 22px;">
+          <div class="panel">
+            <h3>Modular DSL or Proxy</h3>
+            <p>Attach via <code>acts_at_capacity(modules: %i[limits calendar cutoffs ledger])</code> or wrap any persisted model or <code>:global</code> bucket using <code>ActsAtCapacity.for(holder)</code>.</p>
+          </div>
+          <div class="panel">
+            <h3>Checkout Holds &amp; Idempotency</h3>
+            <p>Call <code>claim_hold!(ttl: 15.minutes)</code> during checkout, <code>confirm!</code> after payment, and deduplicate retries with <code>idempotency_key:</code>.</p>
+          </div>
+          <div class="panel">
+            <h3>Fail-Closed Engine</h3>
+            <p>Mount <code>ActsAtCapacity::Engine</code> for diagnostics and a Hotwire calendar partial — locked to <code>403 Forbidden</code> until <code>authenticate_admin</code> is configured.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="recipes">
+      <div class="container">
+        <div class="section-kicker">02 · Interactive Recipe Switcher</div>
+        <h2>Production patterns for real Rails domains</h2>
+        <p class="section-desc">
+          Switch between our four clean-room starter templates in <code>templates/</code> to see the exact macro options, service calls, and tenancy setups.
+        </p>
+
+        <div class="recipe-tabs" role="tablist" aria-label="Starter recipes">
+          <button type="button" class="recipe-tab active" role="tab" aria-selected="true" data-recipe="local-delivery">Local Delivery</button>
+          <button type="button" class="recipe-tab" role="tab" aria-selected="false" data-recipe="bakery-meal-prep">Bakery &amp; Meal-Prep</button>
+          <button type="button" class="recipe-tab" role="tab" aria-selected="false" data-recipe="clinic-bookings">Clinic Bookings</button>
+          <button type="button" class="recipe-tab" role="tab" aria-selected="false" data-recipe="multi-tenant-saas">Multi-Tenant SaaS</button>
+        </div>
+
+        <div class="recipe-pane active" data-pane="local-delivery">
+          <div class="code-wrap">
+            <div class="code-head">
+              <span>templates/local-delivery/ — Parent Hub → Child Zone Cascade</span>
+              <button type="button" class="copy-btn" data-copy-target="code-local-delivery">Copy</button>
+            </div>
+<pre id="code-local-delivery"><code>class FulfillmentHub &lt; ApplicationRecord
+  acts_at_capacity(
+    time_zone: :time_zone,
+    usual_open_weekdays: [1, 2, 3, 4, 5, 6],
+    slots: %i[am pm],
+    cutoff: { 6 =&gt; "11:00", default: "14:00" },
+    min_lead_time: 2.hours,
+    hold_ttl: 15.minutes
+  )
+end
+
+class DeliveryZone &lt; ApplicationRecord
+  belongs_to :fulfillment_hub
+  acts_at_capacity(parent: :fulfillment_hub, cascade_to_parent: true, extra_lead_time: 1.hour)
+end
+
+hold = zone.claim_hold!(
+  date: Date.tomorrow,
+  slot: :pm,
+  weight: 1,
+  owner_key: "cart:#{cart.id}",
+  replace_owner_holds: true,
+  idempotency_key: "cart:#{cart.id}:hold:#{Date.tomorrow}:pm"
+)
+hold.confirm!(reservable: order, actor: current_user)</code></pre>
+          </div>
+          <p class="section-desc" style="margin-bottom: 0;">Full template: <a href="https://github.com/QuintinAdam/acts_at_capacity/tree/main/templates/local-delivery"><code>templates/local-delivery/</code></a></p>
+        </div>
+
+        <div class="recipe-pane" data-pane="bakery-meal-prep">
+          <div class="code-wrap">
+            <div class="code-head">
+              <span>templates/bakery-meal-prep/ — Weighted Trays &amp; Holiday Windows</span>
+              <button type="button" class="copy-btn" data-copy-target="code-bakery">Copy</button>
+            </div>
+<pre id="code-bakery"><code>class BakeryKitchen &lt; ApplicationRecord
+  acts_at_capacity(
+    time_zone: :time_zone,
+    usual_open_weekdays: [1, 2, 3, 4, 5, 6],
+    slots: %i[morning afternoon],
+    cutoff: "16:00",
+    min_lead_days: 2,
+    skip_closed_days: true
+  )
+end
+
+kitchen.set_window_cap!(
+  name: "winter_rush",
+  starts_on: Date.new(2027, 12, 15),
+  ends_on: Date.new(2027, 12, 24),
+  cap: 200,
+  priority: 10
+)
+
+result = kitchen.claim_capacity(date: Date.tomorrow + 2, slot: :morning, weight: 6, reservable: order)
+result.success? ? result.reservation : result.reason</code></pre>
+          </div>
+          <p class="section-desc" style="margin-bottom: 0;">Full template: <a href="https://github.com/QuintinAdam/acts_at_capacity/tree/main/templates/bakery-meal-prep"><code>templates/bakery-meal-prep/</code></a></p>
+        </div>
+
+        <div class="recipe-pane" data-pane="clinic-bookings">
+          <div class="code-wrap">
+            <div class="code-head">
+              <span>templates/clinic-bookings/ — Dynamic Slot Cutoffs &amp; Audited Overrides</span>
+              <button type="button" class="copy-btn" data-copy-target="code-clinic">Copy</button>
+            </div>
+<pre id="code-clinic"><code>class ClinicRoom &lt; ApplicationRecord
+  SLOT_CUTOFFS = { slot_09: "07:00", slot_11: "09:00", slot_14: "12:00", slot_16: "14:00" }.freeze
+
+  acts_at_capacity(
+    time_zone: :time_zone,
+    usual_open_weekdays: [1, 2, 3, 4, 5],
+    slots: SLOT_CUTOFFS.keys,
+    cutoff: -&gt;(_date, slot) { SLOT_CUTOFFS.fetch(slot&amp;.to_sym, "14:00") },
+    skip_weekends: true
+  )
+end
+
+room.claim_capacity!(
+  date: Date.tomorrow,
+  slot: :slot_09,
+  weight: 1,
+  reservable: appointment,
+  force: true,
+  force_reason: "Urgent triage slot approved by charge nurse",
+  actor: receptionist
+)</code></pre>
+          </div>
+          <p class="section-desc" style="margin-bottom: 0;">Full template: <a href="https://github.com/QuintinAdam/acts_at_capacity/tree/main/templates/clinic-bookings"><code>templates/clinic-bookings/</code></a></p>
+        </div>
+
+        <div class="recipe-pane" data-pane="multi-tenant-saas">
+          <div class="code-wrap">
+            <div class="code-head">
+              <span>templates/multi-tenant-saas/ — Isolated Rows &amp; Lock Namespaces</span>
+              <button type="button" class="copy-btn" data-copy-target="code-tenant">Copy</button>
+            </div>
+<pre id="code-tenant"><code># Shared-schema multi-tenancy (:column)
+ActsAtCapacity.configure do |config|
+  config.tenancy = :column
+  config.current_tenant = -&gt; { Current.account&amp;.id }
+  config.lock_adapter = :auto
+  config.authenticate_admin = lambda do |controller|
+    controller.head(:forbidden) unless controller.current_user&amp;.platform_admin?
+  end
+end
+
+# Schema-per-tenant PostgreSQL (:schema)
+ActsAtCapacity.configure do |config|
+  config.tenancy = :schema
+  config.tenant_key = -&gt; { ActiveRecord::Base.connection.schema_search_path }
+  config.lock_adapter = :postgres_advisory
+end</code></pre>
+          </div>
+          <p class="section-desc" style="margin-bottom: 0;">Full template: <a href="https://github.com/QuintinAdam/acts_at_capacity/tree/main/templates/multi-tenant-saas"><code>templates/multi-tenant-saas/</code></a></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="container">
+        <div class="section-kicker">03 · Architecture &amp; Precedence</div>
+        <h2>Deterministic resolution, deadlock-free locks</h2>
+        <p class="section-desc">
+          Cap rules resolve deterministically (<strong>date &gt; window &gt; weekday &gt; unlimited</strong>). Every mutating claim collects all affected <code>[scope, date]</code> targets, deduplicates and sorts canonical SHA-256 keys, writes append-only ledger deltas, and only dispatches callbacks after commit.
+        </p>
+
+        <div class="grid-2">
+          <div class="diagram-frame">
+            <img src="../diagrams/precedence.svg" alt="Rule precedence and 8-state calendar resolution diagram">
+            <div class="diagram-caption">Cap Precedence &amp; Canonical 8-State Calendar Model</div>
+          </div>
+          <div class="diagram-frame">
+            <img src="../diagrams/concurrency-flow.svg" alt="Atomic claim and sorted lock acquisition flow diagram">
+            <div class="diagram-caption">Sorted Lock Acquisition → Ledger Entry → After-Commit Events</div>
+          </div>
+        </div>
+
+        <h3 style="margin: 28px 0 6px; font-size: 16px;">Canonical 8 Calendar States (<code>Day#state</code>)</h3>
+        <div class="state-strip" aria-label="Canonical calendar states">
+          <span class="pill pill-muted">1. :past</span>
+          <span class="pill pill-locked">2. :parent_closed</span>
+          <span class="pill pill-locked">3. :closed</span>
+          <span class="pill pill-muted">4. :usual_closed</span>
+          <span class="pill pill-amber">5. :cutoff_passed</span>
+          <span class="pill pill-locked">6. :full</span>
+          <span class="pill pill-open">7. :opened</span>
+          <span class="pill pill-open">8. :open</span>
+        </div>
+
+        <div class="grid-2" style="margin-top: 28px;">
+          <div class="diagram-frame">
+            <img src="../screenshots/hotwire-calendar.png" alt="Hotwire calendar partial screenshot">
+            <div class="diagram-caption">Reusable Hotwire / Turbo Calendar Partial</div>
+          </div>
+          <div class="diagram-frame">
+            <img src="../screenshots/diagnostics-dashboard.png" alt="Engine diagnostics dashboard screenshot">
+            <div class="diagram-caption">Optional Fail-Closed Engine Diagnostics Dashboard</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks">
+      <div class="container">
+        <div class="section-kicker">04 · Verified Phase 2 Benchmarks</div>
+        <h2>Real numbers from real contention</h2>
+        <p class="section-desc">
+          Measured directly against the repository test and stress suites — zero synthetic projections.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Suite / Scenario</th>
+                <th>Database / Runtime</th>
+                <th>Verified Result</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Unit Tests</strong></td>
+                <td class="mono">SQLite 3</td>
+                <td class="mono">147 runs / 825 assertions (0 failures)</td>
+                <td><span class="badge-pass">PASS</span></td>
+              </tr>
+              <tr>
+                <td><strong>Unit Tests</strong></td>
+                <td class="mono">PostgreSQL 18.7</td>
+                <td class="mono">147 runs / 824 assertions (0 failures, 1 SQLite-only skip)</td>
+                <td><span class="badge-pass">PASS</span></td>
+              </tr>
+              <tr>
+                <td><strong>Concurrency Stress Suite</strong></td>
+                <td class="mono">7 scenarios</td>
+                <td class="mono">103 assertions · 0 oversells · 0 deadlocks · 0 ledger drift</td>
+                <td><span class="badge-pass">PASS</span></td>
+              </tr>
+              <tr>
+                <td><strong>50 Threads → 5 Slots</strong></td>
+                <td class="mono">PostgreSQL 18.7</td>
+                <td class="mono">~97–197ms (latest 197.21ms) · 5 confirmed, 45 rejected</td>
+                <td><span class="badge-pass">PASS</span></td>
+              </tr>
+              <tr>
+                <td><strong>50 Threads → 5 Slots</strong></td>
+                <td class="mono">SQLite 3.55.0 WAL</td>
+                <td class="mono">~53–70ms (latest 69.89ms) · 5 confirmed, 45 rejected</td>
+                <td><span class="badge-pass">PASS</span></td>
+              </tr>
+              <tr>
+                <td><strong>RuboCop Static Analysis</strong></td>
+                <td class="mono">Ruby &gt;= 3.2</td>
+                <td class="mono">81 files inspected, 0 offenses</td>
+                <td><span class="badge-pass">PASS</span></td>
+              </tr>
+              <tr>
+                <td><strong>Clean-Room Vocabulary Audit</strong></td>
+                <td class="mono">script/clean_room_audit.sh</td>
+                <td class="mono">CLEAN_ROOM_AUDIT_PASSED</td>
+                <td><span class="badge-pass">PASS</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <strong>Database adapter verification note:</strong> Local verified concurrency stress benchmarks cover <strong>PostgreSQL 18.7</strong> and <strong>SQLite 3.55.0 WAL</strong>. The <code>MysqlBucket</code> row-locking adapter is <strong>CI-tested against MySQL 8</strong> on every push alongside Ruby <code>3.2</code> / <code>3.3</code> / <code>3.4</code> and Rails <code>7.1</code> / <code>7.2</code> / <code>8.0</code>.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>
+        <strong>acts_at_capacity</strong> · MIT License (2027) · Author: Quintin Adam
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/QuintinAdam/acts_at_capacity">Repository</a>
+        <a href="https://github.com/QuintinAdam/acts_at_capacity/wiki">Wiki</a>
+        <a href="https://github.com/QuintinAdam/acts_at_capacity/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/QuintinAdam/acts_at_capacity/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/QuintinAdam/acts_at_capacity/blob/main/CONTRIBUTING.md">Contributing</a>
+        <a href="https://github.com/QuintinAdam/acts_at_capacity/blob/main/skills/acts_at_capacity/SKILL.md">Agent Skill</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById('themeToggle');
+      var meta = document.querySelector('meta[name="theme-color"]');
+
+      function syncThemeLabel() {
+        var isDark = root.dataset.theme === 'dark';
+        btn.textContent = isDark ? 'LIGHT' : 'DARK';
+        if (meta) meta.setAttribute('content', isDark ? '#0D1117' : '#F6F4EF');
+      }
+
+      syncThemeLabel();
+      btn.addEventListener('click', function () {
+        var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try { localStorage.setItem('aac.theme.v1', next); } catch (e) {}
+        syncThemeLabel();
+      });
+
+      var tabs = document.querySelectorAll('.recipe-tab');
+      var panes = document.querySelectorAll('.recipe-pane');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var target = tab.getAttribute('data-recipe');
+          tabs.forEach(function (t) {
+            var active = t === tab;
+            t.classList.toggle('active', active);
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          panes.forEach(function (p) {
+            p.classList.toggle('active', p.getAttribute('data-pane') === target);
+          });
+        });
+      });
+
+      document.querySelectorAll('.copy-btn').forEach(function (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          var text = copyBtn.getAttribute('data-copy');
+          if (!text) {
+            var id = copyBtn.getAttribute('data-copy-target');
+            var el = id ? document.getElementById(id) : null;
+            text = el ? el.innerText : '';
+          }
+          if (!text || !navigator.clipboard) return;
+          navigator.clipboard.writeText(text).then(function () {
+            var prev = copyBtn.textContent;
+            copyBtn.textContent = 'Copied';
+            setTimeout(function () { copyBtn.textContent = prev; }, 1400);
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

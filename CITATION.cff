@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use or reference acts_at_capacity in your work, please cite it using this metadata."
+title: "acts_at_capacity: Atomic Capacity Caps, Calendars, Cutoffs, and Checkout Holds for Rails"
+type: software
+version: "0.1.0"
+date-released: "2027-01-01"
+authors:
+  - given-names: Quintin
+    family-names: Adam
+license: MIT
+repository-code: "https://github.com/QuintinAdam/acts_at_capacity"
+url: "https://quintinadam.github.io/acts_at_capacity/guide/"
+keywords:
+  - ruby
+  - rails
+  - activerecord
+  - capacity
+  - reservations
+  - concurrency
+  - advisory-locks
+  - checkout-holds
+  - multi-tenancy
+  - ledger
+abstract: >-
+  acts_at_capacity is an MIT-licensed Ruby gem and optional mountable Rails Engine
+  for managing daily and time-slot capacity limits, multi-month availability
+  calendars, hierarchical parent/child exceptions, timezone-aware cutoff and
+  lead-time rules, and race-condition-proof atomic reservations with TTL checkout
+  holds and an append-only ledger.

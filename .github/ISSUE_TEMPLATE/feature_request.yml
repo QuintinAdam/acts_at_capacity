@@ -1,0 +1,39 @@
+name: Feature Request
+description: Propose a new capability, adapter improvement, recipe template, or Engine enhancement
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Module / Area
+      options:
+        - Limits & Precedence Rules
+        - Calendar & Parent/Child Hierarchy
+        - Cutoffs & Timezone / Lead Time
+        - Reservations, Holds & Ledger
+        - Locking & Database Adapters
+        - Multi-Tenancy
+        - Mountable Engine / Hotwire UI
+        - Documentation / Templates / Agent Skill
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What capacity-management workflow is difficult or impossible today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or design
+      description: Sketch the desired macro option, method signature, or behavior.
+      render: ruby
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered (optional)
+      description: Workarounds you have tried or alternative designs worth discussing.

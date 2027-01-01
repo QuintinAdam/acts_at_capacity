@@ -1,0 +1,13 @@
+# Local development servers
+^http://127\.0\.0\.1
+^http://localhost
+
+# Font CDN root returns 404 without a font file path
+^https://fonts\.gstatic\.com/?$
+
+# GitHub user-attachment video assets redirect unpredictably for link checkers
+^https://github\.com/user-attachments/assets/
+
+# Shields / dynamic badge endpoints occasionally rate-limit CI runners
+^https://api\.securityscorecards\.dev/
+^https://img\.shields\.io/
