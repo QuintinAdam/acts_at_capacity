@@ -20,8 +20,12 @@ module ActsAtCapacity
              inverse_of: :reservation
 
     validates :holder_type, :holder_id, :date, :status, presence: true
+    validates :holder_type, :idempotency_key, :owner_key, :reservable_type, :actor,
+              length: { maximum: 128 }, allow_nil: true
+    validates :holder_id, :slot, :tenant_id, :reservable_id, :idempotency_fingerprint,
+              length: { maximum: 64 }, allow_nil: true
     validates :status, inclusion: { in: STATUSES }
-    validates :weight, numericality: { only_integer: true, greater_than: 0 }
+    validates :weight, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 2_147_483_647 }
     validates :expires_at, presence: true, if: :held?
     validates :idempotency_key,
               uniqueness: { scope: %i[tenant_id holder_type holder_id] },
@@ -68,7 +72,7 @@ module ActsAtCapacity
       Scope.new(tenant_id: tenant_id, holder_type: holder_type, holder_id: holder_id, slot: slot)
     end
 
-    # Lifecycle operations delegated to ActsAtCapacity::Ledger::Operations (loaded in Phase 1C).
+    # Lifecycle operations delegated to ActsAtCapacity::Ledger::Operations.
     def confirm!(**)
       ActsAtCapacity::Ledger::Operations.confirm!(self, **)
     end
@@ -94,6 +98,7 @@ module ActsAtCapacity
     def normalize_strings
       self.tenant_id = Tenancy.normalize_id(tenant_id)
       self.slot = Scope.normalize_slot(slot)
+      self.idempotency_key = idempotency_key.to_s.strip.presence unless idempotency_key.nil?
     end
   end
 end

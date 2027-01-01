@@ -8,7 +8,7 @@ module ActsAtCapacity
       end
 
       def with_locks(_sorted_keys, &)
-        connection.transaction(requires_new: !transaction_open?, &)
+        connection.transaction(requires_new: transaction_open?, &)
       end
     end
   end

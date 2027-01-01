@@ -7,8 +7,11 @@ module ActsAtCapacity
     RULE_KINDS = %w[weekday date window].freeze
 
     validates :holder_type, :holder_id, :rule_kind, presence: true
+    validates :holder_type, :name, length: { maximum: 128 }, allow_nil: true
+    validates :holder_id, :slot, :tenant_id, length: { maximum: 64 }, allow_nil: true
     validates :rule_kind, inclusion: { in: RULE_KINDS }
-    validates :cap, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+    validates :cap,
+              numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 2_147_483_647 }
     validates :priority, numericality: { only_integer: true }
     validates :weekday, inclusion: { in: 0..6 }, allow_nil: true
     validates :weekday,
@@ -17,7 +20,11 @@ module ActsAtCapacity
     validates :date,
               uniqueness: { scope: %i[tenant_id holder_type holder_id slot] },
               if: -> { rule_kind == "date" }
+    validates :name,
+              uniqueness: { scope: %i[tenant_id holder_type holder_id slot] },
+              allow_nil: true
     validate :validate_kind_fields
+    validate :validate_metadata_hash
 
     scope :for_holder, lambda { |scope|
       where(tenant_id: scope.tenant_id, holder_type: scope.holder_type, holder_id: scope.holder_id)
@@ -45,7 +52,7 @@ module ActsAtCapacity
       case rule_kind
       when "weekday" then weekday == target_date.wday
       when "date" then date == target_date
-      when "window" then target_date.between?(starts_on, ends_on)
+      when "window" then starts_on && ends_on ? target_date.between?(starts_on, ends_on) : false
       else false
       end
     end
@@ -87,6 +94,7 @@ module ActsAtCapacity
     end
 
     def validate_window_fields
+      errors.add(:name, "must be present for window rules") if name.blank?
       errors.add(:starts_on, "must be present for window rules") if starts_on.nil?
       errors.add(:ends_on, "must be present for window rules") if ends_on.nil?
       errors.add(:weekday, "must be blank for window rules") unless weekday.nil?
@@ -94,6 +102,10 @@ module ActsAtCapacity
       return unless starts_on && ends_on && ends_on < starts_on
 
       errors.add(:ends_on, "must be on or after starts_on")
+    end
+
+    def validate_metadata_hash
+      errors.add(:metadata, "must be a Hash") unless metadata.is_a?(Hash)
     end
   end
 end

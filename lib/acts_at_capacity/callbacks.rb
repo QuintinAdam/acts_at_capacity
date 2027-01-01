@@ -89,14 +89,47 @@ module ActsAtCapacity
         @events.empty?
       end
 
-      def flush!
+      def merge!(other)
+        @events.concat(other.drain!)
+      end
+
+      def drain!
         queued = @events.dup
         @events.clear
-        queued.each { |kind, event| Callbacks.dispatch(kind, event) }
+        queued
+      end
+
+      def flush!
+        drain!.each { |kind, event| Callbacks.dispatch(kind, event) }
       end
 
       def clear!
         @events.clear
+      end
+    end
+
+    # Defers callback dispatch until the outermost ActiveRecord transaction commits.
+    class TransactionFlush
+      def initialize(collector)
+        @collector = collector
+      end
+
+      def has_transactional_callbacks? # rubocop:disable Naming/PredicatePrefix
+        true
+      end
+
+      def trigger_transactional_callbacks?
+        true
+      end
+
+      def before_committed!; end
+
+      def committed!(*_args, **_kwargs)
+        @collector.flush!
+      end
+
+      def rolledback!(*_args, **_kwargs)
+        @collector.clear!
       end
     end
 
@@ -122,24 +155,35 @@ module ActsAtCapacity
       Thread.current[queue_key]
     end
 
-    def with_collector
+    # Runs block with a nested collector. On clean return:
+    # - merges into outer collector when nested inside another with_collector
+    # - defers via add_transaction_record when an outer AR transaction is still open
+    # - flushes immediately otherwise
+    def with_collector(connection: nil)
       outer = Thread.current[queue_key]
-      return yield(outer) if outer
-
       collector = Collector.new
       Thread.current[queue_key] = collector
-      committed = false
+      completed = false
       begin
         result = yield(collector)
-        committed = true
+        completed = true
         result
       ensure
-        Thread.current[queue_key] = nil
-        if committed
-          collector.flush!
-        else
-          collector.clear!
-        end
+        Thread.current[queue_key] = outer
+        finalize_collector(collector, outer:, completed:, connection:)
+      end
+    end
+
+    def finalize_collector(collector, outer:, completed:, connection:)
+      return collector.clear! unless completed
+      return outer.merge!(collector) if outer
+      return if collector.empty?
+
+      conn = connection || ActsAtCapacity::ApplicationRecord.connection
+      if conn.respond_to?(:transaction_open?) && conn.transaction_open? && conn.respond_to?(:add_transaction_record)
+        conn.add_transaction_record(TransactionFlush.new(collector))
+      else
+        collector.flush!
       end
     end
 

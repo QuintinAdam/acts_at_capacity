@@ -46,11 +46,16 @@ module ActsAtCapacity
         attempts = 0
         max_retries = [config.sqlite_busy_retries.to_i, 0].max
         base_backoff = [config.sqlite_base_backoff.to_f, 0.001].max
+        started_inside_tx = transaction_open?
 
         begin
           yield
         rescue StandardError => e
           raise unless busy_error?(e)
+
+          # A savepoint inside an outer DEFERRED transaction cannot upgrade to IMMEDIATE;
+          # retrying would spin without releasing the outer snapshot.
+          raise LockTimeoutError.new(reason: e.message) if started_inside_tx
 
           attempts += 1
           raise LockTimeoutError.new(reason: e.message) if attempts > max_retries
@@ -126,7 +131,10 @@ module ActsAtCapacity
 
       def database_path
         if connection.respond_to?(:pool) && connection.pool.respond_to?(:db_config)
-          connection.pool.db_config.database.to_s
+          raw = connection.pool.db_config.database.to_s
+          return "memory:#{connection.pool.object_id}" if raw == ":memory:" || raw.empty?
+
+          File.expand_path(raw)
         else
           "default"
         end

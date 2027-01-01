@@ -38,13 +38,14 @@ class ClaimerTest < ActsAtCapacity::TestCase
     )
   end
 
-  def add_window_cap(holder, starts_on, ends_on, cap, priority: 0, slot: nil)
+  def add_window_cap(holder, starts_on, ends_on, cap, priority: 0, slot: nil, name: nil)
     scope = ActsAtCapacity::Scope.for(holder, slot: slot)
     ActsAtCapacity::Rule.create!(
       tenant_id: scope.tenant_id,
       holder_type: scope.holder_type,
       holder_id: scope.holder_id,
       rule_kind: "window",
+      name: name || "window_#{starts_on}_#{ends_on}_#{priority}",
       starts_on: starts_on,
       ends_on: ends_on,
       priority: priority,

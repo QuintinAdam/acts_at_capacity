@@ -66,6 +66,10 @@ module ActsAtCapacityTestSchema
         add_index :acts_at_capacity_rules,
                   %i[tenant_id holder_type holder_id slot rule_kind starts_on ends_on],
                   name: "idx_aac_rules_window_lookup"
+        add_index :acts_at_capacity_rules,
+                  %i[tenant_id holder_type holder_id slot name],
+                  unique: true,
+                  name: "idx_aac_rules_unique_window"
 
         create_table :acts_at_capacity_exceptions, force: true do |t|
           t.string :tenant_id, limit: 64, null: false, default: ""
@@ -96,6 +100,7 @@ module ActsAtCapacityTestSchema
           t.datetime :confirmed_at
           t.datetime :released_at
           t.string :idempotency_key, limit: 128
+          t.string :idempotency_fingerprint, limit: 64
           t.string :owner_key, limit: 128
           t.string :reservable_type, limit: 128
           t.string :reservable_id, limit: 64
@@ -122,6 +127,9 @@ module ActsAtCapacityTestSchema
         add_index :acts_at_capacity_reservations,
                   :parent_reservation_id,
                   name: "idx_aac_reservations_parent"
+        add_index :acts_at_capacity_reservations,
+                  %i[tenant_id holder_type holder_id owner_key status expires_at],
+                  name: "idx_aac_reservations_owner_key"
 
         create_table :acts_at_capacity_ledger_entries, force: true do |t|
           t.string :tenant_id, limit: 64, null: false, default: ""

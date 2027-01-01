@@ -10,7 +10,7 @@ module ActsAtCapacity
   module Locking
     module_function
 
-    def adapter(connection = ActiveRecord::Base.connection)
+    def adapter(connection = default_connection)
       configured = ActsAtCapacity.configuration.lock_adapter
       case configured
       when :postgres_advisory then PostgresAdvisory.new(connection)
@@ -21,6 +21,10 @@ module ActsAtCapacity
       else
         raise ConfigurationError, "Unknown lock_adapter #{configured.inspect}"
       end
+    end
+
+    def default_connection
+      ActsAtCapacity::ApplicationRecord.connection
     end
 
     def detect_adapter(connection)
@@ -36,13 +40,15 @@ module ActsAtCapacity
       end
     end
 
-    def with_locks(scopes_and_dates, connection: ActiveRecord::Base.connection)
+    def with_locks(scopes_and_dates, connection: default_connection)
       keys = Base.sorted_keys(scopes_and_dates)
       lock_adapter = adapter(connection)
 
-      Callbacks.with_collector do |collector|
+      Callbacks.with_collector(connection: connection) do |collector|
         committed = false
         result = lock_adapter.with_locks(keys) do
+          # Clear events from any rolled-back retry attempt (e.g., SQLite busy / MySQL deadlock).
+          collector.clear!
           value = yield
           committed = true
           value

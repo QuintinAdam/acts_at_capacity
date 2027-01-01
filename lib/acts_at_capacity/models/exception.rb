@@ -5,6 +5,8 @@ module ActsAtCapacity
     self.table_name = "acts_at_capacity_exceptions"
 
     validates :holder_type, :holder_id, :date, presence: true
+    validates :holder_type, :actor, length: { maximum: 128 }, allow_nil: true
+    validates :holder_id, :slot, :tenant_id, length: { maximum: 64 }, allow_nil: true
     validates :available, inclusion: { in: [true, false] }
     validates :reason, length: { maximum: 255 }, allow_nil: true
     validates :date, uniqueness: { scope: %i[tenant_id holder_type holder_id slot] }

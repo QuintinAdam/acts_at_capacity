@@ -23,6 +23,8 @@ module ActsAtCapacity
                inverse_of: :ledger_entries
 
     validates :holder_type, :holder_id, :date, :event_type, presence: true
+    validates :holder_type, :actor, length: { maximum: 128 }, allow_nil: true
+    validates :holder_id, :slot, :tenant_id, length: { maximum: 64 }, allow_nil: true
     validates :event_type, inclusion: { in: EVENT_TYPES }
     validates :delta, numericality: { only_integer: true }
 

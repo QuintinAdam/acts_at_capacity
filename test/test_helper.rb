@@ -45,7 +45,12 @@ module ActsAtCapacityTestDB
         adapter: "sqlite3",
         database: db_path,
         timeout: 10_000,
-        pool: Integer(ENV.fetch("DB_POOL", "64"))
+        pool: Integer(ENV.fetch("DB_POOL", "64")),
+        pragmas: {
+          journal_mode: "WAL",
+          busy_timeout: 10_000,
+          foreign_keys: "ON"
+        }
       }
     end
   end

@@ -2,7 +2,7 @@
 
 module ActsAtCapacity
   module Ledger
-    module Claimer
+    module Claimer # rubocop:disable Metrics/ModuleLength
       REASON_MAP = {
         CapacityExceededError => :capacity_exceeded,
         DayClosedError => :day_closed,
@@ -72,8 +72,7 @@ module ActsAtCapacity
         end
 
         def identity_key(holder)
-          scope = Scope.for(holder, tenant_id: "")
-          [scope.holder_type, scope.holder_id]
+          Scope.extract_holder_identity(Scope.normalize_holder(holder))
         end
 
         def target_scopes(holder, slot:, tenant_id:)
@@ -106,23 +105,27 @@ module ActsAtCapacity
       module RuleChecks
         module_function
 
-        def validate_chain!(chain, target_date:, slot:, weight:, now:, tenant_id:, exclude_ids: [])
-          HolderContext.ancestor_chain(chain.first).each do |ancestor|
-            check_closures!(ancestor, date: target_date, slot: slot, tenant_id: tenant_id, is_parent: true)
+        def validate_chain!(chain, target_date:, slot:, weight:, now:, tenant_id:, exclude_ids: [], rule_sets: {})
+          ancestors = HolderContext.ancestor_chain(chain.first)
+          ancestors.each do |ancestor|
+            rs = rule_sets[HolderContext.identity_key(ancestor)] ||= build_rule_set(ancestor, target_date, tenant_id)
+            check_closures!(ancestor, date: target_date, slot: slot, tenant_id: tenant_id,
+                                      is_parent: true, rule_set: rs)
           end
-          check_closures!(chain.first, date: target_date, slot: slot, tenant_id: tenant_id)
+          primary = chain.first
+          primary_rs = rule_sets[HolderContext.identity_key(primary)] ||= build_rule_set(primary, target_date,
+                                                                                         tenant_id)
+          check_closures!(primary, date: target_date, slot: slot, tenant_id: tenant_id, rule_set: primary_rs)
 
-          chain.each_with_index do |holder, idx|
-            if idx.positive?
-              check_closures!(holder, date: target_date, slot: slot, tenant_id: tenant_id, is_parent: true)
-            end
+          chain.each do |holder|
+            rs = rule_sets[HolderContext.identity_key(holder)] ||= build_rule_set(holder, target_date, tenant_id)
             check_cutoff!(holder, date: target_date, slot: slot, now: now, tenant_id: tenant_id)
             check_caps!(holder, date: target_date, slot: slot, weight: weight,
-                                now: now, tenant_id: tenant_id, exclude_ids: exclude_ids)
+                                now: now, tenant_id: tenant_id, exclude_ids: exclude_ids, rule_set: rs)
           end
         end
 
-        def check_closures!(holder, date:, slot:, tenant_id:, is_parent: false)
+        def check_closures!(holder, date:, slot:, tenant_id:, is_parent: false, rule_set: nil)
           error_class = is_parent ? ParentClosedError : DayClosedError
           slot_scope = Scope.for(holder, slot: slot, tenant_id: tenant_id)
           exc = effective_exception(slot_scope, slot_scope.to_whole_day, date)
@@ -130,18 +133,20 @@ module ActsAtCapacity
             raise error_class.new(holder: holder, date: date, slot: Scope.display_slot(slot), reason: exc.reason)
           end
 
-          raise_if_zero_cap!(error_class, holder, slot_scope, date, slot)
+          rs = rule_set || build_rule_set(holder, date, tenant_id)
+          raise_if_zero_cap!(error_class, holder, slot_scope, date, slot, rule_set: rs)
           return if exc&.available
 
-          usual = HolderContext.config(holder)[:usual_open_weekdays]
-          return if usual.nil? || usual.include?(date.wday)
+          usual = Cutoffs::Policy.new(holder).usual_open_weekdays
+          return if usual.include?(date.wday)
 
           raise error_class.new(holder: holder, date: date, slot: Scope.display_slot(slot), reason: "usual_closed")
         end
 
-        def raise_if_zero_cap!(error_class, holder, slot_scope, date, slot)
-          slot_cap = effective_cap(holder, slot_scope, date)
-          day_cap = slot_scope.whole_day? ? slot_cap : effective_cap(holder, slot_scope.to_whole_day, date)
+        def raise_if_zero_cap!(error_class, holder, slot_scope, date, slot, rule_set: nil)
+          rs = rule_set || build_rule_set(holder, date, slot_scope.tenant_id)
+          slot_cap = rs.cap_for(date, slot: slot_scope.slot_symbol)
+          day_cap = slot_scope.whole_day? ? slot_cap : rs.cap_for(date, slot: nil)
           return unless slot_cap&.zero? || day_cap&.zero?
 
           raise error_class.new(holder: holder, date: date, slot: Scope.display_slot(slot), reason: "cap is 0")
@@ -155,112 +160,58 @@ module ActsAtCapacity
         end
 
         def check_cutoff!(holder, date:, slot:, now:, tenant_id:)
-          if defined?(ActsAtCapacity::Cutoffs::Policy)
-            policy = build_cutoff_policy(holder, tenant_id)
-            if policy
-              closed_dates = closed_exception_dates(holder, date: date, slot: slot, tenant_id: tenant_id)
-              if policy.cutoff_passed?(date, slot: slot, now: now, closed_dates: closed_dates)
-                raise CutoffPassedError.new(holder: holder, date: date, slot: Scope.display_slot(slot))
-              end
+          policy = Cutoffs::Policy.new(holder)
+          open_pred = if policy.effective_min_lead_days.positive?
+                        build_lead_time_open_predicate(holder, policy, date: date, slot: slot, now: now,
+                                                                       tenant_id: tenant_id)
+                      end
+          return unless policy.cutoff_passed?(date, slot: slot, now: now, open_predicate: open_pred)
 
-              return
-            end
-          end
-
-          fallback_check_cutoff!(holder, date: date, slot: slot, now: now)
+          raise CutoffPassedError.new(holder: holder, date: date, slot: Scope.display_slot(slot))
         end
 
-        def closed_exception_dates(holder, date:, slot:, tenant_id:)
-          scope = Scope.for(holder, slot: slot, tenant_id: tenant_id)
-          from = [Date.current, date - 60].min
-          to = [date, Date.current + 60].max
-          ActsAtCapacity::Exception.for_holder(scope)
-                                   .closed
-                                   .where(slot: [scope.slot, ""].uniq, date: from..to)
-                                   .pluck(:date)
-                                   .to_set
-        end
+        # Mirrors Calendar::Grid#open_for_lead_time? across the full ancestor chain
+        # so Claimer, Grid, and earliest_available_date agree on min_lead_days.
+        def build_lead_time_open_predicate(holder, policy, date:, slot:, now:, tenant_id:)
+          chain = [holder] + HolderContext.ancestor_chain(holder)
+          norm_slot = Scope.normalize_slot(slot)
+          from = [policy.today(now), date].min
+          # Buffer enough forward days for long closure streaks without hardcoding Date.current.
+          to = [date, from + (policy.effective_min_lead_days * 4) + 60].max
+          context = preload_lead_time_context(chain, from:, to:, slot:, norm_slot:, tenant_id:)
 
-        def build_cutoff_policy(holder, _tenant_id)
-          policy = ActsAtCapacity::Cutoffs::Policy.new(holder)
-          policy.respond_to?(:cutoff_passed?) ? policy : nil
-        rescue ArgumentError
-          nil
-        end
-
-        def fallback_check_cutoff!(holder, date:, slot:, now:)
-          zone = ActiveSupport::TimeZone[HolderContext.time_zone(holder)] || Time.zone || ActiveSupport::TimeZone["UTC"]
-          now_local = now.in_time_zone(zone)
-          display_slot = Scope.display_slot(slot)
-          if date < now_local.to_date
-            raise CutoffPassedError.new(holder: holder, date: date, slot: display_slot, reason: "date_in_past")
-          end
-
-          cutoff_time = compute_cutoff_time(HolderContext.config(holder)[:cutoff], date: date, slot: slot, zone: zone)
-          if cutoff_time && now_local >= cutoff_time
-            raise CutoffPassedError.new(holder: holder, date: date,
-                                        slot: display_slot)
-          end
-
-          check_lead_time!(holder, date: date, display_slot: display_slot, now_local: now_local,
-                                   cutoff_time: cutoff_time, zone: zone)
-          check_lead_days!(holder, date: date, display_slot: display_slot, today: now_local.to_date)
-        end
-
-        def check_lead_time!(holder, date:, display_slot:, now_local:, cutoff_time:, zone:)
-          lead_time = total_lead_time(holder)
-          return unless lead_time&.positive?
-
-          target_time = cutoff_time || zone.local(date.year, date.month, date.day, 23, 59, 59)
-          return unless target_time < now_local + lead_time
-
-          raise CutoffPassedError.new(holder: holder, date: date, slot: display_slot, reason: "min_lead_time")
-        end
-
-        def check_lead_days!(holder, date:, display_slot:, today:)
-          lead_days = total_lead_days(holder)
-          return unless lead_days.positive? && date < today + lead_days
-
-          raise CutoffPassedError.new(holder: holder, date: date, slot: display_slot, reason: "min_lead_days")
-        end
-
-        def compute_cutoff_time(spec, date:, slot:, zone:)
-          return nil if spec.nil?
-
-          raw = resolve_cutoff_spec(spec, date: date, slot: slot)
-          return nil if raw.nil?
-          return raw.in_time_zone(zone) if raw.is_a?(Time) || raw.is_a?(ActiveSupport::TimeWithZone)
-
-          hour, min = raw.to_s.split(":").map(&:to_i)
-          zone.local(date.year, date.month, date.day, hour, min || 0)
-        end
-
-        def resolve_cutoff_spec(spec, date:, slot:)
-          case spec
-          when Hash then spec[date.wday] || spec[date.wday.to_s] || spec[:default] || spec["default"]
-          when Proc then spec.arity == 1 ? spec.call(date) : spec.call(date, slot)
-          else spec
+          lambda do |candidate|
+            chain.all? { |node| node_open_for_lead_time?(node, candidate, slot:, norm_slot:, context:) }
           end
         end
 
-        def total_lead_time(holder)
-          durations = ([holder] + HolderContext.ancestor_chain(holder)).filter_map do |node|
-            cfg = HolderContext.config(node)
-            cfg[:min_lead_time] || cfg[:extra_lead_time]
-          end
-          durations.empty? ? nil : durations.sum(0.seconds)
-        end
-
-        def total_lead_days(holder)
-          ([holder] + HolderContext.ancestor_chain(holder)).sum do |node|
-            cfg = HolderContext.config(node)
-            cfg[:min_lead_days].to_i + cfg[:extra_lead_days].to_i
+        def preload_lead_time_context(chain, from:, to:, slot:, norm_slot:, tenant_id:)
+          slots = ["", norm_slot].uniq
+          chain.each_with_object({ rule_sets: {}, exceptions: {}, policies: {} }) do |node, ctx|
+            node_scope = Scope.for(node, slot: slot, tenant_id: tenant_id)
+            key = [node_scope.holder_type, node_scope.holder_id]
+            ctx[:rule_sets][key] = Limits::RuleSet.new(node, from: from, to: to, tenant_id: tenant_id)
+            ctx[:policies][key] = Cutoffs::Policy.new(node)
+            excs = ActsAtCapacity::Exception.for_holder(node_scope).where(slot: slots, date: from..to).to_a
+            ctx[:exceptions][key] = excs.each_with_object({}) { |exc, acc| (acc[exc.date] ||= {})[exc.slot] = exc }
           end
         end
 
-        def check_caps!(holder, date:, slot:, weight:, now:, tenant_id:, exclude_ids: [])
+        def node_open_for_lead_time?(node, candidate, slot:, norm_slot:, context:)
+          key = HolderContext.identity_key(node)
+          slot_map = context[:exceptions].dig(key, candidate)
+          eff_exc = slot_map && (slot_map[norm_slot] || (norm_slot.empty? ? nil : slot_map[""]))
+          return false if eff_exc&.closed?
+          return false if context[:rule_sets][key].closed_by_cap?(candidate, slot: slot)
+          return true if eff_exc&.available?
+
+          context[:policies][key].usual_open_weekdays.include?(candidate.wday)
+        end
+
+        def check_caps!(holder, date:, slot:, weight:, now:, tenant_id:, exclude_ids: [], rule_set: nil)
+          rs = rule_set || build_rule_set(holder, date, tenant_id)
           HolderContext.target_scopes(holder, slot: slot, tenant_id: tenant_id).each do |scope|
-            cap = effective_cap(holder, scope, date)
+            cap = rs.cap_for(date, slot: scope.slot_symbol)
             next if cap.nil?
 
             used = usage_for(scope, date: date, now: now, exclude_ids: exclude_ids)
@@ -273,34 +224,13 @@ module ActsAtCapacity
           end
         end
 
-        def effective_cap(holder, scope, date)
-          if defined?(ActsAtCapacity::Limits::RuleSet)
-            rule_set = build_rule_set(holder, scope)
-            return rule_set.cap_for(date, slot: scope.slot_symbol) if rule_set
-          end
-
-          resolve_cap_from_rules(scope, date)
+        def effective_cap(holder, scope, date, rule_set: nil)
+          rs = rule_set || build_rule_set(holder, date, scope.tenant_id)
+          rs.cap_for(date, slot: scope.slot_symbol)
         end
 
-        def build_rule_set(holder, scope)
-          rule_set = ActsAtCapacity::Limits::RuleSet.new(holder, tenant_id: scope.tenant_id)
-          rule_set.respond_to?(:cap_for) ? rule_set : nil
-        rescue ArgumentError
-          nil
-        end
-
-        def resolve_cap_from_rules(scope, date)
-          rules = Rule.for_holder(scope).for_slot(scope.slot)
-          date_rule = rules.date_rules.find_by(date: date)
-          return date_rule.cap if date_rule
-
-          window_rule = rules.window_rules
-                             .where("starts_on <= ? AND ends_on >= ?", date, date)
-                             .to_a
-                             .min_by { |rule| [-rule.priority, rule.span_days, -rule.created_at.to_f, -rule.id.to_i] }
-          return window_rule.cap if window_rule
-
-          rules.weekday_rules.find_by(weekday: date.wday)&.cap
+        def build_rule_set(holder, date, tenant_id)
+          ActsAtCapacity::Limits::RuleSet.new(holder, from: date, to: date, tenant_id: tenant_id)
         end
 
         def usage_for(scope, date:, now:, exclude_ids: [])
@@ -315,14 +245,16 @@ module ActsAtCapacity
       module Events
         module_function
 
-        def capture_snapshots(chain, target_date:, slot:, now:, tenant_id:, exclude_ids: [])
+        def capture_snapshots(chain, target_date:, slot:, now:, tenant_id:, exclude_ids: [], rule_sets: {})
           chain.flat_map do |holder|
+            rs = rule_sets[HolderContext.identity_key(holder)] ||= RuleChecks.build_rule_set(holder, target_date,
+                                                                                             tenant_id)
             HolderContext.target_scopes(holder, slot: slot, tenant_id: tenant_id).map do |scope|
               {
                 holder: holder,
                 scope: scope,
                 date: target_date,
-                cap: RuleChecks.effective_cap(holder, scope, target_date),
+                cap: RuleChecks.effective_cap(holder, scope, target_date, rule_set: rs),
                 prev_used: RuleChecks.usage_for(scope, date: target_date, now: now, exclude_ids: exclude_ids),
                 threshold: threshold_for(holder)
               }
@@ -422,22 +354,34 @@ module ActsAtCapacity
         validate_weight!(weight)
         validate_force_reason!(force, force_reason)
         normalized_status = normalize_status!(status)
+        normalized_idem = normalize_idempotency_key(idempotency_key)
         target_date = date.to_date
         resolved_holder = Scope.normalize_holder(holder)
         resolved_ttl = normalized_status == "held" ? resolve_ttl(resolved_holder, ttl) : nil
         chain = HolderContext.cascade_chain(resolved_holder)
+        primary_scope = Scope.for(chain.first, slot: slot, tenant_id: tenant_id)
         targets = HolderContext.lock_targets(chain, date: target_date, slot: slot, tenant_id: tenant_id)
+        targets << Locking::Base.canonical_idempotency_key(primary_scope, normalized_idem) if normalized_idem
 
         Locking.with_locks(targets) do
           perform_claim(
             chain: chain, target_date: target_date, slot: slot, weight: weight,
             status: normalized_status, ttl: resolved_ttl, reservable: reservable,
-            idempotency_key: idempotency_key, owner_key: owner_key,
+            idempotency_key: normalized_idem, owner_key: owner_key,
             replace_owner_holds: replace_owner_holds, force: force,
             force_reason: force_reason, actor: actor, metadata: metadata,
             now: now, tenant_id: tenant_id
           )
         end
+      rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
+        # Resolve after the failed transaction has rolled back so partial writes cannot commit
+        # and PostgreSQL never hits PG::InFailedSqlTransaction (25P02).
+        raise unless normalized_idem.present? && idempotency_uniqueness_error?(e)
+
+        existing = find_idempotent(primary_scope, normalized_idem, target_date, slot, weight, normalized_status)
+        return existing if existing
+
+        raise
       end
 
       def claim(holder, **)
@@ -458,9 +402,26 @@ module ActsAtCapacity
       end
 
       def validate_weight!(weight)
-        return if weight.is_a?(Integer) && weight.positive?
+        return if weight.is_a?(Integer) && weight.positive? && weight <= 2_147_483_647
 
         raise InvalidWeightError.new(requested_weight: weight)
+      end
+
+      def validate_ttl!(ttl)
+        valid_type = ttl.is_a?(Numeric) || ttl.is_a?(ActiveSupport::Duration)
+        return if valid_type && ttl.to_f.finite? && ttl.to_f.positive?
+
+        raise ArgumentError, "ttl must be a positive finite duration (got #{ttl.inspect})"
+      end
+
+      def normalize_idempotency_key(key)
+        return nil if key.nil?
+
+        key.to_s.strip.presence
+      end
+
+      def idempotency_fingerprint(date:, slot:, weight:, status:)
+        Digest::SHA256.hexdigest(JSON.generate([date.iso8601, Scope.normalize_slot(slot), weight, status]))
       end
 
       def validate_force_reason!(force, force_reason)
@@ -478,9 +439,13 @@ module ActsAtCapacity
       end
 
       def resolve_ttl(holder, explicit_ttl)
-        return explicit_ttl if explicit_ttl.present?
-
-        HolderContext.config(holder)[:hold_ttl] || ActsAtCapacity.configuration.default_hold_ttl
+        raw = if explicit_ttl.nil?
+                HolderContext.config(holder)[:hold_ttl] || ActsAtCapacity.configuration.default_hold_ttl
+              else
+                explicit_ttl
+              end
+        validate_ttl!(raw)
+        raw
       end
 
       def perform_claim(chain:, target_date:, slot:, weight:, status:, ttl:, reservable:,
@@ -496,13 +461,14 @@ module ActsAtCapacity
                                               actor: normalized_actor, now: now)
         end
 
+        rule_sets = {}
         unless force
           RuleChecks.validate_chain!(chain, target_date: target_date, slot: slot, weight: weight,
-                                            now: now, tenant_id: tenant_id)
+                                            now: now, tenant_id: tenant_id, rule_sets: rule_sets)
         end
 
         snapshots = Events.capture_snapshots(chain, target_date: target_date, slot: slot,
-                                                    now: now, tenant_id: tenant_id)
+                                                    now: now, tenant_id: tenant_id, rule_sets: rule_sets)
         reservation = create_chain!(
           chain: chain, target_date: target_date, slot: slot, weight: weight, status: status,
           ttl: ttl, reservable: reservable, idempotency_key: idempotency_key, owner_key: owner_key,
@@ -514,16 +480,27 @@ module ActsAtCapacity
         reservation
       end
 
+      def idempotency_uniqueness_error?(error)
+        return true if error.is_a?(ActiveRecord::RecordNotUnique)
+
+        error.is_a?(ActiveRecord::RecordInvalid) &&
+          error.record.errors.of_kind?(:idempotency_key, :taken)
+      end
+
       def find_idempotent(scope, idempotency_key, date, slot, weight, status)
         return nil if idempotency_key.blank?
 
         existing = Reservation.for_holder(scope).find_by(idempotency_key: idempotency_key)
         return nil unless existing
 
-        norm_slot = Scope.normalize_slot(slot)
-        if existing.date == date && existing.slot == norm_slot && existing.weight == weight && existing.status == status
-          return existing
-        end
+        requested_fp = idempotency_fingerprint(date: date, slot: slot, weight: weight, status: status)
+        matches = if existing.idempotency_fingerprint.present?
+                    existing.idempotency_fingerprint == requested_fp
+                  else
+                    existing.date == date && existing.slot == Scope.normalize_slot(slot) &&
+                      existing.weight == weight && existing.status == status
+                  end
+        return existing if matches
 
         raise IdempotencyConflictError.new(
           date: date, slot: Scope.display_slot(slot), requested_weight: weight, existing_reservation: existing
@@ -545,7 +522,7 @@ module ActsAtCapacity
             LedgerEntry.create!(
               tenant_id: current.tenant_id, reservation_id: current.id, holder_type: current.holder_type,
               holder_id: current.holder_id, date: current.date, slot: current.slot, delta: -current.weight,
-              event_type: "released", actor: actor, reason: reason, metadata: {}
+              event_type: "released", actor: actor, reason: reason, metadata: {}, created_at: now
             )
           end
           current = current.parent_reservation
@@ -557,6 +534,9 @@ module ActsAtCapacity
                         metadata:, now:, tenant_id:)
         res_type, res_id = HolderContext.extract_reservable(reservable)
         event_type = initial_event_type(status, force)
+        fingerprint = if idempotency_key.present?
+                        idempotency_fingerprint(date: target_date, slot: slot, weight: weight, status: status)
+                      end
         parent_res = nil
         child_res = nil
 
@@ -565,12 +545,14 @@ module ActsAtCapacity
           res = build_node_reservation(
             holder: holder, target_date: target_date, slot: slot, weight: weight, status: status,
             ttl: ttl, res_type: res_type, res_id: res_id,
-            idempotency_key: is_primary ? idempotency_key : nil, owner_key: owner_key,
+            idempotency_key: is_primary ? idempotency_key : nil,
+            idempotency_fingerprint: is_primary ? fingerprint : nil,
+            owner_key: owner_key,
             parent_reservation_id: parent_res&.id, force: force, force_reason: force_reason,
             actor: actor, metadata: metadata, now: now, tenant_id: tenant_id
           )
           create_initial_entry!(res, event_type: event_type, force: force, force_reason: force_reason,
-                                     actor: actor, metadata: metadata)
+                                     actor: actor, metadata: metadata, now: now)
           parent_res = res
           child_res = res if is_primary
         end
@@ -584,26 +566,26 @@ module ActsAtCapacity
       end
 
       def build_node_reservation(holder:, target_date:, slot:, weight:, status:, ttl:, res_type:, res_id:,
-                                 idempotency_key:, owner_key:, parent_reservation_id:, force:, force_reason:,
-                                 actor:, metadata:, now:, tenant_id:)
+                                 idempotency_key:, idempotency_fingerprint:, owner_key:, parent_reservation_id:,
+                                 force:, force_reason:, actor:, metadata:, now:, tenant_id:)
         scope = Scope.for(holder, slot: slot, tenant_id: tenant_id)
         Reservation.create!(
           tenant_id: scope.tenant_id, holder_type: scope.holder_type, holder_id: scope.holder_id,
           date: target_date, slot: scope.slot, weight: weight, status: status,
           expires_at: status == "held" ? now + ttl : nil, confirmed_at: status == "confirmed" ? now : nil,
-          idempotency_key: idempotency_key, owner_key: owner_key,
+          idempotency_key: idempotency_key, idempotency_fingerprint: idempotency_fingerprint, owner_key: owner_key,
           reservable_type: res_type, reservable_id: res_id,
           parent_reservation_id: parent_reservation_id, forced: force,
           force_reason: force ? force_reason : nil, actor: actor, metadata: metadata || {}
         )
       end
 
-      def create_initial_entry!(res, event_type:, force:, force_reason:, actor:, metadata:)
+      def create_initial_entry!(res, event_type:, force:, force_reason:, actor:, metadata:, now:)
         LedgerEntry.create!(
           tenant_id: res.tenant_id, reservation_id: res.id, holder_type: res.holder_type,
           holder_id: res.holder_id, date: res.date, slot: res.slot, delta: res.weight,
           event_type: event_type, forced: force, actor: actor,
-          reason: force ? force_reason : nil, metadata: metadata || {}
+          reason: force ? force_reason : nil, metadata: metadata || {}, created_at: now
         )
       end
     end

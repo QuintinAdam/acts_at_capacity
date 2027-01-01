@@ -27,6 +27,17 @@ module ActsAtCapacity
         Digest::SHA256.hexdigest(key)
       end
 
+      def self.canonical_idempotency_key(scope, idempotency_key)
+        JSON.generate([
+                        "acts_at_capacity",
+                        Tenancy.lock_namespace(explicit: scope.tenant_id),
+                        "idempotency",
+                        scope.holder_type,
+                        scope.holder_id,
+                        idempotency_key
+                      ])
+      end
+
       def self.sorted_keys(entries)
         entries.filter_map do |entry|
           case entry
@@ -40,7 +51,7 @@ module ActsAtCapacity
         end.uniq.sort
       end
 
-      def initialize(connection = ActiveRecord::Base.connection)
+      def initialize(connection = ActsAtCapacity::ApplicationRecord.connection)
         @connection = connection
       end
 

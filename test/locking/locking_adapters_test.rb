@@ -102,8 +102,8 @@ class LockingAdaptersTest < ActsAtCapacity::TestCase
     assert_equal :ok, result
     assert_equal [:tx, false], executed[0]
     assert_equal "SET LOCAL lock_timeout = '2500ms'", executed[1]
-    assert_match(/SELECT pg_advisory_xact_lock\(-?\d+::bigint\)/, executed[2])
-    assert_match(/SELECT pg_advisory_xact_lock\(-?\d+::bigint\)/, executed[3])
+    assert_match(/SELECT pg_advisory_xact_lock\(\(-?\d+\)::bigint\)/, executed[2])
+    assert_match(/SELECT pg_advisory_xact_lock\(\(-?\d+\)::bigint\)/, executed[3])
 
     # When already inside a transaction, requires_new must be true (savepoint)
     nested_executed = []
@@ -150,12 +150,17 @@ class LockingAdaptersTest < ActsAtCapacity::TestCase
 
     assert_equal :done, adapter.with_locks(sorted) { :done }
     assert_equal 4, sqls.size
-    assert_match(/INSERT IGNORE INTO acts_at_capacity_lock_buckets/, sqls[0])
-    assert_includes sqls[0], hexes[0]
-    assert_match(/SELECT id FROM acts_at_capacity_lock_buckets WHERE lock_key = '#{hexes[0]}' FOR UPDATE/, sqls[1])
-    assert_match(/INSERT IGNORE INTO acts_at_capacity_lock_buckets/, sqls[2])
-    assert_includes sqls[2], hexes[1]
-    assert_match(/SELECT id FROM acts_at_capacity_lock_buckets WHERE lock_key = '#{hexes[1]}' FOR UPDATE/, sqls[3])
+    sorted_hexes = hexes.sort
+
+    assert_match(/INSERT INTO acts_at_capacity_lock_buckets/, sqls[0])
+    assert_includes sqls[0], "ON DUPLICATE KEY UPDATE id = id"
+    assert_includes sqls[0], sorted_hexes[0]
+    assert_match(/SELECT id FROM acts_at_capacity_lock_buckets WHERE lock_key = '#{sorted_hexes[0]}' FOR UPDATE/,
+                 sqls[1])
+    assert_match(/INSERT INTO acts_at_capacity_lock_buckets/, sqls[2])
+    assert_includes sqls[2], sorted_hexes[1]
+    assert_match(/SELECT id FROM acts_at_capacity_lock_buckets WHERE lock_key = '#{sorted_hexes[1]}' FOR UPDATE/,
+                 sqls[3])
   end
 
   test "sqlite immediate retries busy errors and raises LockTimeoutError when exhausted" do

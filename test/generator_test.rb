@@ -44,12 +44,14 @@ class GeneratorTest < ActsAtCapacity::TestCase
         idx_aac_rules_unique_weekday
         idx_aac_rules_unique_date
         idx_aac_rules_window_lookup
+        idx_aac_rules_unique_window
         idx_aac_exceptions_unique_scope
         idx_aac_reservations_hot_usage
         idx_aac_reservations_idempotency
         idx_aac_reservations_expiry_sweep
         idx_aac_reservations_reservable
         idx_aac_reservations_parent
+        idx_aac_reservations_owner_key
         idx_aac_ledger_reconcile
         idx_aac_ledger_reservation
         idx_aac_lock_buckets_key

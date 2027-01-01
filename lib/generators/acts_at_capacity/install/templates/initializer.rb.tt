@@ -6,7 +6,7 @@ ActsAtCapacity.configure do |config|
   config.current_tenant = -> { nil }
   config.tenant_key = -> { nil }
 
-  # Locking adapter: :auto | :postgres_advisory | :sqlite_immediate | :mysql_bucket
+  # Locking adapter: :auto | :postgres_advisory | :sqlite_immediate | :mysql_bucket | :null
   config.lock_adapter = :auto
   config.lock_timeout = 5.seconds
 
