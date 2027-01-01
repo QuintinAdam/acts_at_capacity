@@ -17,8 +17,8 @@
   <a href="https://github.com/QuintinAdam/acts_at_capacity/actions/workflows/pages.yml"><img alt="Pages" src="https://github.com/QuintinAdam/acts_at_capacity/actions/workflows/pages.yml/badge.svg"></a>
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/QuintinAdam/acts_at_capacity"><img alt="OpenSSF Scorecard" src="https://api.securityscorecards.dev/projects/github.com/QuintinAdam/acts_at_capacity/badge"></a>
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat-square">
-  <img alt="Ruby >= 3.2" src="https://img.shields.io/badge/ruby-%3E%3D%203.2-E11D48?style=flat-square">
-  <img alt="Rails >= 7.1" src="https://img.shields.io/badge/rails-%3E%3D%207.1-10B981?style=flat-square">
+  <img alt="Ruby 3.2+" src="https://img.shields.io/badge/ruby-%3E%3D%203.2-E11D48?style=flat-square">
+  <img alt="Rails 7.1+" src="https://img.shields.io/badge/rails-%3E%3D%207.1-10B981?style=flat-square">
 </p>
 
 <p align="center">
