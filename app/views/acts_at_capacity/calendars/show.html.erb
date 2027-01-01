@@ -1,0 +1,55 @@
+<section class="aac-page-header">
+  <div>
+    <p class="aac-eyebrow">CAPACITY CALENDAR</p>
+    <h1 class="aac-title"><%= @holder_key %></h1>
+  </div>
+
+  <div class="aac-controls">
+    <% if @slots.present? %>
+      <div class="aac-slot-tabs" role="tablist" aria-label="Slot filter">
+        <%= link_to "All day",
+                    calendar_path(@holder_key, month: @month.strftime("%Y-%m")),
+                    class: "aac-pill #{@slot.nil? ? "aac-pill-active" : ""}" %>
+        <% @slots.each do |slot_name| %>
+          <%= link_to slot_name.to_s.upcase,
+                      calendar_path(@holder_key, month: @month.strftime("%Y-%m"), slot: slot_name),
+                      class: "aac-pill #{@slot == slot_name.to_sym ? "aac-pill-active" : ""}" %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<% if @calendar_error.present? %>
+  <div class="aac-panel aac-panel-warning">
+    <p class="aac-panel-title">Calendar module unavailable</p>
+    <p class="aac-muted"><%= @calendar_error %></p>
+  </div>
+<% else %>
+  <%= render "acts_at_capacity/calendars/calendar",
+             holder: @holder,
+             holder_key: @holder_key,
+             calendar: @calendar,
+             month: @month,
+             slot: @slot %>
+<% end %>
+
+<section class="aac-panel aac-weekday-panel">
+  <h2 class="aac-panel-title">Weekday Default Caps</h2>
+  <%= form_with url: upsert_weekday_rule_path, method: :post, class: "aac-inline-form" do %>
+    <%= hidden_field_tag :holder_key, @holder_key %>
+    <%= hidden_field_tag :month, @month.strftime("%Y-%m") %>
+    <%= hidden_field_tag :slot, @slot %>
+    <label class="aac-field">
+      <span class="aac-label">Weekday</span>
+      <%= select_tag :weekday,
+                     options_for_select(Date::DAYNAMES.each_with_index.map { |name, idx| [name, idx] }),
+                     class: "aac-input" %>
+    </label>
+    <label class="aac-field">
+      <span class="aac-label">Cap (0 = closed)</span>
+      <%= number_field_tag :cap, 25, min: 0, required: true, class: "aac-input aac-input-num" %>
+    </label>
+    <%= submit_tag "Save weekday cap", class: "aac-btn aac-btn-primary" %>
+  <% end %>
+</section>

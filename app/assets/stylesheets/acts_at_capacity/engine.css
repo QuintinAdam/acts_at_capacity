@@ -1,0 +1,529 @@
+/*
+ * acts_at_capacity — Swiss-Rail / Industrial Precision Engine Stylesheet
+ * Zero external CSS framework dependencies.
+ */
+
+:root {
+  --aac-obsidian: #0d1117;
+  --aac-slate: #161b22;
+  --aac-slate-line: #2a313c;
+  --aac-ivory: #f6f4ef;
+  --aac-muted: #9aa4b2;
+  --aac-amber: #f59e0b;
+  --aac-emerald: #10b981;
+  --aac-crimson: #e11d48;
+  --aac-font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --aac-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.aac-body {
+  margin: 0;
+  background: var(--aac-obsidian);
+  color: var(--aac-ivory);
+  font-family: var(--aac-font-sans);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.aac-topbar {
+  background: var(--aac-slate);
+  border-bottom: 1px solid var(--aac-slate-line);
+}
+
+.aac-topbar-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.aac-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aac-brand-mark {
+  width: 10px;
+  height: 18px;
+  background: var(--aac-amber);
+  display: inline-block;
+}
+
+.aac-brand-name {
+  font-family: var(--aac-font-mono);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.aac-brand-ver {
+  font-family: var(--aac-font-mono);
+  font-size: 11px;
+  color: var(--aac-muted);
+  border: 1px solid var(--aac-slate-line);
+  padding: 2px 6px;
+}
+
+.aac-nav {
+  display: flex;
+  gap: 16px;
+}
+
+.aac-nav-link {
+  color: var(--aac-ivory);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 4px 2px;
+  border-bottom: 2px solid transparent;
+}
+
+.aac-nav-link:hover {
+  border-bottom-color: var(--aac-amber);
+}
+
+.aac-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+}
+
+.aac-flash {
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  border-left: 3px solid var(--aac-emerald);
+  background: var(--aac-slate);
+}
+
+.aac-flash-alert {
+  border-left-color: var(--aac-crimson);
+}
+
+.aac-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--aac-slate-line);
+}
+
+.aac-eyebrow {
+  margin: 0 0 4px;
+  font-family: var(--aac-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--aac-amber);
+}
+
+.aac-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.aac-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.aac-kpi {
+  background: var(--aac-slate);
+  border: 1px solid var(--aac-slate-line);
+  border-top: 2px solid var(--aac-slate-line);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aac-kpi-emerald { border-top-color: var(--aac-emerald); }
+.aac-kpi-amber { border-top-color: var(--aac-amber); }
+.aac-kpi-crimson { border-top-color: var(--aac-crimson); }
+
+.aac-kpi-label {
+  font-family: var(--aac-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--aac-muted);
+}
+
+.aac-kpi-val {
+  font-family: var(--aac-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.aac-panel {
+  background: var(--aac-slate);
+  border: 1px solid var(--aac-slate-line);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+
+.aac-panel-warning {
+  border-left: 3px solid var(--aac-amber);
+}
+
+.aac-panel-title {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-family: var(--aac-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aac-ivory);
+}
+
+.aac-muted {
+  color: var(--aac-muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+.aac-mono {
+  font-family: var(--aac-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.aac-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 18px;
+}
+
+.aac-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.aac-table th,
+.aac-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--aac-slate-line);
+}
+
+.aac-table th {
+  font-family: var(--aac-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--aac-muted);
+}
+
+.aac-holder-list,
+.aac-slot-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aac-pill {
+  font-family: var(--aac-font-mono);
+  font-size: 12px;
+  color: var(--aac-ivory);
+  text-decoration: none;
+  border: 1px solid var(--aac-slate-line);
+  padding: 5px 10px;
+  background: var(--aac-obsidian);
+}
+
+.aac-pill-active,
+.aac-pill:hover {
+  border-color: var(--aac-amber);
+  color: var(--aac-amber);
+}
+
+.aac-btn {
+  display: inline-block;
+  font-family: var(--aac-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  padding: 8px 14px;
+  border: 1px solid var(--aac-slate-line);
+  background: var(--aac-obsidian);
+  color: var(--aac-ivory);
+}
+
+.aac-btn-primary {
+  background: var(--aac-ivory);
+  color: var(--aac-obsidian);
+  border-color: var(--aac-ivory);
+}
+
+.aac-btn-primary:hover {
+  background: var(--aac-amber);
+  border-color: var(--aac-amber);
+}
+
+.aac-btn-ghost:hover {
+  border-color: var(--aac-ivory);
+}
+
+.aac-calendar-shell {
+  background: var(--aac-slate);
+  border: 1px solid var(--aac-slate-line);
+  padding: 18px;
+  margin-bottom: 18px;
+}
+
+.aac-calendar-shell[data-busy="true"] {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.aac-calendar-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.aac-month-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.aac-month-label {
+  font-size: 18px;
+  font-weight: 700;
+  min-width: 170px;
+  text-align: center;
+}
+
+.aac-month-subhead {
+  font-family: var(--aac-font-mono);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 18px 0 8px;
+}
+
+.aac-legend {
+  display: flex;
+  gap: 14px;
+  font-family: var(--aac-font-mono);
+  font-size: 11px;
+  color: var(--aac-muted);
+}
+
+.aac-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aac-swatch {
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+}
+
+.aac-swatch-open { background: var(--aac-emerald); }
+.aac-swatch-held { background: var(--aac-amber); }
+.aac-swatch-closed { background: var(--aac-crimson); }
+
+.aac-grid-header,
+.aac-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--aac-slate-line);
+  border: 1px solid var(--aac-slate-line);
+}
+
+.aac-wday {
+  background: var(--aac-obsidian);
+  padding: 6px 8px;
+  font-family: var(--aac-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--aac-muted);
+  text-align: center;
+}
+
+.aac-day {
+  background: var(--aac-obsidian);
+  min-height: 112px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  border-top: 3px solid transparent;
+}
+
+.aac-day-pad {
+  background: #090d12;
+  opacity: 0.5;
+}
+
+.aac-state-open,
+.aac-state-opened { border-top-color: var(--aac-emerald); }
+.aac-state-cutoff_passed { border-top-color: var(--aac-amber); }
+.aac-state-closed,
+.aac-state-parent_closed,
+.aac-state-full { border-top-color: var(--aac-crimson); }
+.aac-state-usual_closed,
+.aac-state-past { opacity: 0.6; }
+
+.aac-day-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.aac-day-num {
+  font-family: var(--aac-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.aac-state-tag {
+  font-family: var(--aac-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--aac-muted);
+}
+
+.aac-state-open .aac-state-tag,
+.aac-state-opened .aac-state-tag { color: var(--aac-emerald); }
+.aac-state-cutoff_passed .aac-state-tag { color: var(--aac-amber); }
+.aac-state-closed .aac-state-tag,
+.aac-state-parent_closed .aac-state-tag,
+.aac-state-full .aac-state-tag { color: var(--aac-crimson); }
+
+.aac-cap-text {
+  font-family: var(--aac-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.aac-meter {
+  height: 4px;
+  width: 100%;
+  background: var(--aac-slate);
+  margin-top: 4px;
+}
+
+.aac-meter-fill {
+  height: 100%;
+  background: var(--aac-emerald);
+}
+
+.aac-state-full .aac-meter-fill,
+.aac-day-over .aac-meter-fill { background: var(--aac-crimson); }
+
+.aac-over-badge {
+  display: inline-block;
+  margin-top: 4px;
+  font-family: var(--aac-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 4px;
+  background: var(--aac-crimson);
+  color: var(--aac-ivory);
+}
+
+.aac-day-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.aac-mini-cap-form {
+  display: flex;
+  gap: 3px;
+}
+
+.aac-mini-input {
+  width: 100%;
+  min-width: 0;
+  background: var(--aac-slate);
+  border: 1px solid var(--aac-slate-line);
+  color: var(--aac-ivory);
+  font-family: var(--aac-font-mono);
+  font-size: 11px;
+  padding: 3px 5px;
+}
+
+.aac-mini-btn {
+  width: 100%;
+  background: var(--aac-slate);
+  border: 1px solid var(--aac-slate-line);
+  color: var(--aac-ivory);
+  font-family: var(--aac-font-mono);
+  font-size: 10px;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+
+.aac-mini-btn:hover {
+  border-color: var(--aac-amber);
+  color: var(--aac-amber);
+}
+
+.aac-mini-btn-set {
+  width: auto;
+}
+
+.aac-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.aac-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.aac-label {
+  font-family: var(--aac-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aac-muted);
+}
+
+.aac-input {
+  background: var(--aac-obsidian);
+  border: 1px solid var(--aac-slate-line);
+  color: var(--aac-ivory);
+  font-family: var(--aac-font-mono);
+  font-size: 13px;
+  padding: 7px 10px;
+}
+
+.aac-input-num {
+  width: 110px;
+}
+
+@media (max-width: 820px) {
+  .aac-grid-header { display: none; }
+  .aac-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aac-day-pad { display: none; }
+}

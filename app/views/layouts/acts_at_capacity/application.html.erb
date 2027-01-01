@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>acts_at_capacity</title>
+    <%= stylesheet_link_tag "acts_at_capacity/engine", media: "all" if respond_to?(:stylesheet_link_tag) %>
+    <%= csrf_meta_tags if respond_to?(:csrf_meta_tags) %>
+  </head>
+  <body class="aac-body">
+    <header class="aac-topbar">
+      <div class="aac-topbar-inner">
+        <div class="aac-brand">
+          <span class="aac-brand-mark" aria-hidden="true"></span>
+          <span class="aac-brand-name">acts_at_capacity</span>
+          <span class="aac-brand-ver">v<%= ActsAtCapacity::VERSION %></span>
+        </div>
+        <nav class="aac-nav" aria-label="Capacity navigation">
+          <%= link_to "Diagnostics", diagnostics_path, class: "aac-nav-link" %>
+          <%= link_to "Global Calendar", calendar_path("global"), class: "aac-nav-link" %>
+        </nav>
+      </div>
+    </header>
+
+    <main class="aac-container">
+      <% if flash[:notice].present? %>
+        <div class="aac-flash aac-flash-notice" role="status"><%= flash[:notice] %></div>
+      <% end %>
+      <% if flash[:alert].present? %>
+        <div class="aac-flash aac-flash-alert" role="alert"><%= flash[:alert] %></div>
+      <% end %>
+
+      <%= yield %>
+    </main>
+  </body>
+</html>
