@@ -58,7 +58,8 @@ module ActsAtCapacity
 
     def default_message
       scope_label = slot ? "slot #{slot.inspect} on #{date}" : date.to_s
-      "Capacity exceeded for #{scope_label}: requested #{requested_weight}, remaining #{remaining} (cap #{cap}, used #{used})"
+      "Capacity exceeded for #{scope_label}: requested #{requested_weight}, " \
+        "remaining #{remaining} (cap #{cap}, used #{used})"
     end
   end
 
@@ -67,7 +68,7 @@ module ActsAtCapacity
 
     def default_message
       scope_label = slot ? "slot #{slot.inspect} on #{date}" : date.to_s
-      "#{scope_label} is closed for reservations#{reason ? " (#{reason})" : ""}"
+      "#{scope_label} is closed for reservations#{" (#{reason})" if reason}"
     end
   end
 

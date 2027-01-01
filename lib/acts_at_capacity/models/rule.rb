@@ -45,7 +45,7 @@ module ActsAtCapacity
       case rule_kind
       when "weekday" then weekday == target_date.wday
       when "date" then date == target_date
-      when "window" then starts_on <= target_date && target_date <= ends_on
+      when "window" then target_date.between?(starts_on, ends_on)
       else false
       end
     end
@@ -66,19 +66,24 @@ module ActsAtCapacity
 
     def validate_kind_fields
       case rule_kind
-      when "weekday"
-        errors.add(:weekday, "must be present for weekday rules") if weekday.nil?
-        errors.add(:date, "must be blank for weekday rules") unless date.nil?
-        errors.add(:starts_on, "must be blank for weekday rules") unless starts_on.nil?
-        errors.add(:ends_on, "must be blank for weekday rules") unless ends_on.nil?
-      when "date"
-        errors.add(:date, "must be present for date rules") if date.nil?
-        errors.add(:weekday, "must be blank for date rules") unless weekday.nil?
-        errors.add(:starts_on, "must be blank for date rules") unless starts_on.nil?
-        errors.add(:ends_on, "must be blank for date rules") unless ends_on.nil?
-      when "window"
-        validate_window_fields
+      when "weekday" then validate_weekday_fields
+      when "date" then validate_date_fields
+      when "window" then validate_window_fields
       end
+    end
+
+    def validate_weekday_fields
+      errors.add(:weekday, "must be present for weekday rules") if weekday.nil?
+      errors.add(:date, "must be blank for weekday rules") unless date.nil?
+      errors.add(:starts_on, "must be blank for weekday rules") unless starts_on.nil?
+      errors.add(:ends_on, "must be blank for weekday rules") unless ends_on.nil?
+    end
+
+    def validate_date_fields
+      errors.add(:date, "must be present for date rules") if date.nil?
+      errors.add(:weekday, "must be blank for date rules") unless weekday.nil?
+      errors.add(:starts_on, "must be blank for date rules") unless starts_on.nil?
+      errors.add(:ends_on, "must be blank for date rules") unless ends_on.nil?
     end
 
     def validate_window_fields

@@ -16,7 +16,7 @@ module ActsAtCapacity
              inverse_of: :parent_reservation
     has_many :ledger_entries,
              class_name: "ActsAtCapacity::LedgerEntry",
-             dependent: :nullify,
+             dependent: :restrict_with_exception,
              inverse_of: :reservation
 
     validates :holder_type, :holder_id, :date, :status, presence: true
@@ -35,7 +35,7 @@ module ActsAtCapacity
       where(status: "confirmed").or(where(status: "held").where("expires_at > ?", now))
     }
     scope :active_holds_at, ->(now = Time.current) { where(status: "held").where("expires_at > ?", now) }
-    scope :expired_holds_at, ->(now = Time.current) { where(status: "held").where("expires_at <= ?", now) }
+    scope :expired_holds_at, ->(now = Time.current) { where(status: "held").where(expires_at: ..now) }
 
     before_validation :normalize_strings
 
@@ -69,24 +69,24 @@ module ActsAtCapacity
     end
 
     # Lifecycle operations delegated to ActsAtCapacity::Ledger::Operations (loaded in Phase 1C).
-    def confirm!(**kwargs)
-      ActsAtCapacity::Ledger::Operations.confirm!(self, **kwargs)
+    def confirm!(**)
+      ActsAtCapacity::Ledger::Operations.confirm!(self, **)
     end
 
-    def release!(**kwargs)
-      ActsAtCapacity::Ledger::Operations.release!(self, **kwargs)
+    def release!(**)
+      ActsAtCapacity::Ledger::Operations.release!(self, **)
     end
 
-    def extend!(**kwargs)
-      ActsAtCapacity::Ledger::Operations.extend!(self, **kwargs)
+    def extend!(**)
+      ActsAtCapacity::Ledger::Operations.extend!(self, **)
     end
 
-    def adjust_weight!(**kwargs)
-      ActsAtCapacity::Ledger::Operations.adjust_weight!(self, **kwargs)
+    def adjust_weight!(**)
+      ActsAtCapacity::Ledger::Operations.adjust_weight!(self, **)
     end
 
-    def reschedule!(**kwargs)
-      ActsAtCapacity::Ledger::Operations.reschedule!(self, **kwargs)
+    def reschedule!(**)
+      ActsAtCapacity::Ledger::Operations.reschedule!(self, **)
     end
 
     private

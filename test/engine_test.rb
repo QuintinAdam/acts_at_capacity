@@ -222,7 +222,7 @@ class EngineTest < ActsAtCapacity::TestCase
       assert_equal 302, last_response.status
       assert_includes last_response.headers["Location"], "/capacity/calendars/global"
       assert_equal 1, ActsAtCapacity::Exception.where(holder_type: "Global", holder_id: "global",
-                                                        date: Date.new(2027, 5, 10), slot: "am").count
+                                                      date: Date.new(2027, 5, 10), slot: "am").count
 
       header "Accept", "text/vnd.turbo-stream.html"
       post "/capacity/exceptions/toggle", holder_key: "global", date: "2027-05-12"
@@ -231,7 +231,7 @@ class EngineTest < ActsAtCapacity::TestCase
       assert_includes last_response.content_type, "text/vnd.turbo-stream.html"
       assert_includes last_response.body, '<turbo-stream action="replace" target="aac_calendar_frame">'
       assert_equal 1, ActsAtCapacity::Exception.where(holder_type: "Global", holder_id: "global",
-                                                        date: Date.new(2027, 5, 12), slot: "").count
+                                                      date: Date.new(2027, 5, 12), slot: "").count
     end
   end
 
@@ -261,5 +261,58 @@ class EngineTest < ActsAtCapacity::TestCase
     get "/capacity/calendars/String:123"
 
     assert_equal 400, last_response.status
+  end
+
+  test "calendar rejects ActiveRecord models without ActsAtCapacity::Model" do
+    authorize_admin!
+    loc = Location.create!(name: "Non-Model Test")
+    booking = Booking.create!(location: loc, reference: "BK-1", quantity: 1)
+    get "/capacity/calendars/Booking:#{booking.id}"
+
+    assert_equal 400, last_response.status
+  end
+
+  test "authenticate_admin returning false fails closed with 403" do
+    ActsAtCapacity.configure do |c|
+      c.authenticate_admin = ->(_controller) { false }
+    end
+    get "/capacity/diagnostics"
+
+    assert_equal 403, last_response.status
+  end
+
+  test "diagnostics scopes counts and records to current tenant in column mode" do
+    authorize_admin!
+    ActsAtCapacity.configure do |c|
+      c.tenancy = :column
+      c.current_tenant = -> { "tenant_a" }
+    end
+
+    ActsAtCapacity::Reservation.create!(
+      tenant_id: "tenant_a",
+      holder_type: "Global",
+      holder_id: "global",
+      date: Date.tomorrow,
+      weight: 1,
+      status: "confirmed",
+      forced: true,
+      force_reason: "Tenant A visible override"
+    )
+    ActsAtCapacity::Reservation.create!(
+      tenant_id: "tenant_b",
+      holder_type: "Global",
+      holder_id: "global",
+      date: Date.tomorrow,
+      weight: 1,
+      status: "confirmed",
+      forced: true,
+      force_reason: "Tenant B hidden override"
+    )
+
+    get "/capacity/diagnostics"
+
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, "Tenant A visible override"
+    assert_not_includes last_response.body, "Tenant B hidden override"
   end
 end

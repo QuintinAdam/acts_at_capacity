@@ -10,9 +10,7 @@ module ActsAtCapacity
 
     # Returns the string tenant_id stored in DB columns ("" for :none and :schema).
     def current_tenant_id(explicit: :__unset__)
-      if explicit != :__unset__
-        return normalize_id(explicit)
-      end
+      return normalize_id(explicit) if explicit != :__unset__
 
       case mode
       when :none, :schema
@@ -37,8 +35,8 @@ module ActsAtCapacity
         "tenant:#{current_tenant_id(explicit:)}"
       when :schema
         raw = resolve_callable(ActsAtCapacity.configuration.tenant_key)
-        if raw.nil? || raw.to_s.strip.empty?
-          raw = ActiveRecord::Base.connection.schema_search_path.to_s if ActiveRecord::Base.connected?
+        if (raw.nil? || raw.to_s.strip.empty?) && ActiveRecord::Base.connected?
+          raw = ActiveRecord::Base.connection.schema_search_path.to_s
         end
         ns = raw.to_s.strip
         ns.empty? ? "schema:default" : "schema:#{ns}"

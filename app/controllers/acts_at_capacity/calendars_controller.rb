@@ -6,7 +6,7 @@ module ActsAtCapacity
       @holder = resolve_holder_from_params
       @holder_key = encode_holder_key(@holder)
       @month = parse_month_param(params[:month])
-      @months_count = params[:months].present? ? Integer(params[:months]).clamp(1, 12) : 1
+      @months_count = parse_months_param(params[:months])
       @slot = params[:slot].presence&.to_sym
       @from = @month
       @to = (@month >> (@months_count - 1)).end_of_month
@@ -16,6 +16,16 @@ module ActsAtCapacity
       @calendar = nil
       @calendar_error = e.message
       @slots = []
+    end
+
+    private
+
+    def parse_months_param(raw)
+      return 1 if raw.blank?
+
+      Integer(raw).clamp(1, 12)
+    rescue ArgumentError, TypeError
+      1
     end
   end
 end

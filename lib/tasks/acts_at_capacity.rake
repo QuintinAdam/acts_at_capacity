@@ -16,7 +16,13 @@ namespace :acts_at_capacity do # rubocop:disable Metrics/BlockLength
     to = ENV["TO"] ? Date.parse(ENV["TO"]) : Date.current
 
     holder = if holder_type.present? && holder_id.present?
-               holder_type.constantize.find(holder_id)
+               klass = holder_type.safe_constantize
+               unless klass.is_a?(Class) && klass < ActiveRecord::Base &&
+                      klass.respond_to?(:acts_at_capacity_options)
+                 abort "Unsupported HOLDER_TYPE: #{holder_type} (must declare acts_at_capacity)"
+               end
+
+               klass.find(holder_id)
              else
                :global
              end

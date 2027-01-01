@@ -376,10 +376,10 @@ class ModelTest < ActsAtCapacity::TestCase
       assert_instance_of ActsAtCapacity::Calendar::Grid, grid
       assert_equal 11, grid.days.size
 
-      assert loc.close_date!(date, reason: "Holiday", actor: "admin").closed?
-      assert loc.open_date!(date, slot: :am).available?
-      assert loc.clear_date_exception!(date).destroyed?
-      assert loc.toggle_date!(date).closed?
+      assert_predicate loc.close_date!(date, reason: "Holiday", actor: "admin"), :closed?
+      assert_predicate loc.open_date!(date, slot: :am), :available?
+      assert_predicate loc.clear_date_exception!(date), :destroyed?
+      assert_predicate loc.toggle_date!(date), :closed?
 
       assert_equal Time.utc(2027, 7, 2, 14, 0), loc.cutoff_at(date)
       assert_not loc.cutoff_passed?(date)
@@ -389,13 +389,13 @@ class ModelTest < ActsAtCapacity::TestCase
       open_date = Date.new(2027, 7, 5)
       res = loc.claim_capacity!(date: open_date, weight: 2, slot: :am)
 
-      assert res.confirmed?
+      assert_predicate res, :confirmed?
       result = loc.claim_capacity(date: open_date, weight: 2, slot: :am)
 
-      assert result.success?
+      assert_predicate result, :success?
       hold = loc.claim_hold!(date: open_date, weight: 1, slot: :am, ttl: 10.minutes)
 
-      assert hold.held?
+      assert_predicate hold, :held?
       assert_instance_of ActsAtCapacity::Ledger::Journal, loc.capacity_ledger
       assert_equal 3, loc.capacity_ledger.entries.size
 
@@ -410,7 +410,7 @@ class ModelTest < ActsAtCapacity::TestCase
 
       assert_equal "Global", global.acts_at_capacity_holder_type
       assert_equal "global", global.acts_at_capacity_holder_id
-      assert global.claim_capacity!(date: open_date, weight: 1).confirmed?
+      assert_predicate global.claim_capacity!(date: open_date, weight: 1), :confirmed?
     end
   end
 end

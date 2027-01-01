@@ -157,13 +157,28 @@ module ActsAtCapacity
         def check_cutoff!(holder, date:, slot:, now:, tenant_id:)
           if defined?(ActsAtCapacity::Cutoffs::Policy)
             policy = build_cutoff_policy(holder, tenant_id)
-            if policy&.cutoff_passed?(date, slot: slot, now: now)
-              raise CutoffPassedError.new(holder: holder, date: date, slot: Scope.display_slot(slot))
+            if policy
+              closed_dates = closed_exception_dates(holder, date: date, slot: slot, tenant_id: tenant_id)
+              if policy.cutoff_passed?(date, slot: slot, now: now, closed_dates: closed_dates)
+                raise CutoffPassedError.new(holder: holder, date: date, slot: Scope.display_slot(slot))
+              end
+
+              return
             end
-            return if policy
           end
 
           fallback_check_cutoff!(holder, date: date, slot: slot, now: now)
+        end
+
+        def closed_exception_dates(holder, date:, slot:, tenant_id:)
+          scope = Scope.for(holder, slot: slot, tenant_id: tenant_id)
+          from = [Date.current, date - 60].min
+          to = [date, Date.current + 60].max
+          ActsAtCapacity::Exception.for_holder(scope)
+                                   .closed
+                                   .where(slot: [scope.slot, ""].uniq, date: from..to)
+                                   .pluck(:date)
+                                   .to_set
         end
 
         def build_cutoff_policy(holder, _tenant_id)
@@ -524,6 +539,7 @@ module ActsAtCapacity
       def release_with_ancestors!(reservation, actor:, reason:, now:)
         current = reservation
         while current
+          current = Operations::Support.reload_for_update(current)
           if current.active?(now)
             current.update!(status: "released", released_at: now)
             LedgerEntry.create!(

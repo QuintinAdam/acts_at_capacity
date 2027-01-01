@@ -15,7 +15,8 @@ module ActsAtCapacity
       handler = ActsAtCapacity.configuration.authenticate_admin
       return head(:forbidden) unless handler.respond_to?(:call)
 
-      handler.call(self)
+      result = handler.call(self)
+      head(:forbidden) if !performed? && result == false
     end
 
     def resolve_holder_from_params
@@ -26,11 +27,28 @@ module ActsAtCapacity
       end
 
       klass = holder_type.safe_constantize
-      unless klass.is_a?(Class) && klass < ActiveRecord::Base
+      unless authorized_holder_class?(klass)
         raise ActionController::BadRequest, "Unsupported holder_type: #{holder_type}"
       end
 
-      klass.find(holder_id)
+      record = klass.find(holder_id)
+      verify_tenant_ownership!(record)
+      record
+    end
+
+    def authorized_holder_class?(klass)
+      klass.is_a?(Class) &&
+        klass < ActiveRecord::Base &&
+        klass.respond_to?(:acts_at_capacity_options)
+    end
+
+    def verify_tenant_ownership!(record)
+      return unless Tenancy.mode == :column && record.respond_to?(:tenant_id)
+
+      expected = Tenancy.current_tenant_id
+      return if record.tenant_id.to_s == expected
+
+      raise ActiveRecord::RecordNotFound, "Holder does not belong to current tenant"
     end
 
     def extract_holder_params
@@ -48,8 +66,6 @@ module ActsAtCapacity
 
       if raw_key.include?(":")
         raw_key.split(":", 2)
-      elsif raw_key.include?("-")
-        raw_key.split("-", 2)
       else
         ["Global", raw_key]
       end

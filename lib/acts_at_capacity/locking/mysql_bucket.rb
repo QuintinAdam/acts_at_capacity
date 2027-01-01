@@ -8,7 +8,7 @@ module ActsAtCapacity
       end
 
       def with_locks(sorted_keys)
-        connection.transaction(requires_new: !transaction_open?) do
+        connection.transaction(requires_new: transaction_open?) do
           acquire_bucket_locks!(sorted_keys)
           yield
         end

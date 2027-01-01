@@ -84,15 +84,17 @@ module ActsAtCapacity
   class TestCase < ActiveSupport::TestCase
     include ActiveSupport::Testing::TimeHelpers
 
+    def run
+      Time.use_zone("UTC") { super }
+    end
+
     def setup
       super
       ActsAtCapacity.reset_configuration!
       ActsAtCapacityTestDB.reset_tables!
-      Time.zone = "UTC"
     end
 
     def teardown
-      travel_back
       ActsAtCapacity.reset_configuration!
       super
     end
@@ -105,14 +107,16 @@ module ActsAtCapacity
       ActiveRecord::Base.connection.adapter_name.downcase.include?("sqlite")
     end
 
-    def count_queries(&block)
+    def count_queries(&)
       queries = []
       subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |_name, _start, _finish, _id, payload|
-        next if payload[:name] == "SCHEMA" || payload[:sql].match?(/\A\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|PRAGMA)/i)
+        if payload[:name] == "SCHEMA" || payload[:sql].match?(/\A\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|PRAGMA)/i)
+          next
+        end
 
         queries << payload[:sql]
       end
-      block.call
+      yield
       queries.size
     ensure
       ActiveSupport::Notifications.unsubscribe(subscriber) if subscriber

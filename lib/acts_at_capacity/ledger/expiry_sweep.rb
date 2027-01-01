@@ -10,13 +10,13 @@ module ActsAtCapacity
         base_scope = build_base_scope(now: now, holder: holder, tenant_id: tenant_id)
 
         loop do
-          batch_count = if postgresql?
-                          sweep_postgres_batch(base_scope, batch_size: batch_size, now: now)
-                        else
-                          sweep_locked_batch(base_scope, batch_size: batch_size, now: now)
-                        end
+          fetched_count, batch_count = if postgresql?
+                                         sweep_postgres_batch(base_scope, batch_size: batch_size, now: now)
+                                       else
+                                         sweep_locked_batch(base_scope, batch_size: batch_size, now: now)
+                                       end
           total_expired += batch_count
-          break if batch_count < batch_size
+          break if fetched_count < batch_size
         end
 
         total_expired
@@ -39,24 +39,26 @@ module ActsAtCapacity
       end
 
       def sweep_postgres_batch(base_scope, batch_size:, now:)
+        fetched_count = 0
         expired_count = 0
 
         Callbacks.with_collector do |collector|
           committed = false
           ActiveRecord::Base.connection.transaction do
             rows = base_scope.order(:expires_at, :id).limit(batch_size).lock("FOR UPDATE SKIP LOCKED").to_a
+            fetched_count = rows.size
             expired_count = expire_rows(rows, now: now)
             committed = true
           end
           collector.clear! unless committed
         end
 
-        expired_count
+        [fetched_count, expired_count]
       end
 
       def sweep_locked_batch(base_scope, batch_size:, now:)
         candidates = base_scope.order(:expires_at, :id).limit(batch_size).to_a
-        return 0 if candidates.empty?
+        return [0, 0] if candidates.empty?
 
         targets = lock_targets_for(candidates)
         expired_count = 0
@@ -66,7 +68,7 @@ module ActsAtCapacity
           expired_count = expire_rows(rows, now: now)
         end
 
-        expired_count
+        [candidates.size, expired_count]
       end
 
       def lock_targets_for(reservations)
@@ -90,7 +92,7 @@ module ActsAtCapacity
         current = reservation
 
         while current
-          current.reload
+          current = current.id == reservation.id ? current.reload : Operations::Support.reload_for_update(current)
           if current.held? && (current.id == reservation.id ? current.expires_at <= now : true)
             expire_single!(current, now: now)
             count += 1

@@ -35,7 +35,7 @@ module ActsAtCapacity
       @default_hold_ttl = 15.minutes
       @default_low_capacity_threshold = 0.8
       @require_force_reason = true
-      @pricing_resolver = ->(holder:, date:, slot:, day:) {} # rubocop:disable Lint/UnusedBlockArgument
+      @pricing_resolver = ->(holder:, date:, slot:, day:) {}
       @authenticate_admin = ->(controller) { controller.head(:forbidden) }
       @sqlite_busy_retries = 40
       @sqlite_base_backoff = 0.005
@@ -59,7 +59,8 @@ module ActsAtCapacity
     def lock_adapter=(value)
       sym = value.to_sym
       unless VALID_LOCK_ADAPTERS.include?(sym)
-        raise ConfigurationError, "Invalid lock_adapter #{value.inspect}; expected one of #{VALID_LOCK_ADAPTERS.inspect}"
+        raise ConfigurationError,
+              "Invalid lock_adapter #{value.inspect}; expected one of #{VALID_LOCK_ADAPTERS.inspect}"
       end
 
       @lock_adapter = sym

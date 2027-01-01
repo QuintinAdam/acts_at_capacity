@@ -6,6 +6,11 @@ module ActsAtCapacity
       module Support
         module_function
 
+        def reload_for_update(reservation)
+          adapter_name = reservation.class.connection.adapter_name.to_s.downcase
+          adapter_name.include?("sqlite") ? reservation.reload : reservation.reload(lock: true)
+        end
+
         def ensure_active!(reservation, now)
           if reservation.expired? || reservation.hold_expired?(now)
             raise HoldExpiredError.new(date: reservation.date, slot: reservation.slot_symbol)
@@ -170,13 +175,14 @@ module ActsAtCapacity
         res_type, res_id = Claimer::HolderContext.extract_reservable(reservable)
 
         Locking.with_locks(Support.lock_targets_for_chain(reservation)) do
-          res = reservation.reload
+          res = Support.reload_for_update(reservation)
           return res if res.confirmed?
           raise InvalidStateError.new(reason: "Cannot confirm a released reservation") if res.released?
           raise HoldExpiredError.new(date: res.date, slot: res.slot_symbol) if res.expired? || res.hold_expired?(now)
 
           Support.reservation_chain(res).each do |node|
-            confirm_node!(node, res_type: res_type, res_id: res_id, actor: normalized_actor, reason: reason, now: now)
+            target = node.equal?(res) ? node : Support.reload_for_update(node)
+            confirm_node!(target, res_type: res_type, res_id: res_id, actor: normalized_actor, reason: reason, now: now)
           end
           res
         end
@@ -184,6 +190,8 @@ module ActsAtCapacity
 
       def confirm_node!(node, res_type:, res_id:, actor:, reason:, now:)
         return if node.confirmed?
+        raise InvalidStateError.new(reason: "Cannot confirm a released reservation") if node.released?
+        raise HoldExpiredError.new(date: node.date, slot: node.slot_symbol) if node.expired? || node.hold_expired?(now)
 
         attrs = { status: "confirmed", expires_at: nil, confirmed_at: now }
         if res_type
@@ -198,16 +206,17 @@ module ActsAtCapacity
         normalized_actor = Claimer::HolderContext.normalize_actor(actor)
 
         Locking.with_locks(Support.lock_targets_for_chain(reservation)) do
-          res = reservation.reload
+          res = Support.reload_for_update(reservation)
           return res if res.released?
           raise InvalidStateError.new(reason: "Cannot release an expired reservation") if res.expired?
 
           Support.reservation_chain(res).each do |node|
-            next unless node.held? || node.confirmed?
+            target = node.equal?(res) ? node : Support.reload_for_update(node)
+            next unless target.held? || target.confirmed?
 
-            node.update!(status: "released", released_at: now)
-            Support.record_entry(node, delta: -node.weight, event_type: "released",
-                                       actor: normalized_actor, reason: reason)
+            target.update!(status: "released", released_at: now)
+            Support.record_entry(target, delta: -target.weight, event_type: "released",
+                                         actor: normalized_actor, reason: reason)
           end
           res
         end
@@ -217,14 +226,17 @@ module ActsAtCapacity
         raise ArgumentError, "ttl must be positive" unless ttl&.to_f&.positive?
 
         Locking.with_locks(Support.lock_targets_for_chain(reservation)) do
-          res = reservation.reload
+          res = Support.reload_for_update(reservation)
           raise HoldExpiredError.new(date: res.date, slot: res.slot_symbol) if res.expired? || res.hold_expired?(now)
           unless res.held?
             raise InvalidStateError.new(reason: "Only active holds can be extended (status: #{res.status})")
           end
 
           new_expiry = now + ttl
-          Support.reservation_chain(res).each { |node| node.update!(expires_at: new_expiry) if node.held? }
+          Support.reservation_chain(res).each do |node|
+            target = node.equal?(res) ? node : Support.reload_for_update(node)
+            target.update!(expires_at: new_expiry) if target.held?
+          end
           res
         end
       end
@@ -236,8 +248,9 @@ module ActsAtCapacity
         normalized_actor = Claimer::HolderContext.normalize_actor(actor)
 
         Locking.with_locks(Support.lock_targets_for_chain(reservation)) do
-          perform_adjust_weight(reservation.reload, new_weight: new_weight, actor: normalized_actor,
-                                                    reason: reason, force: force, force_reason: force_reason, now: now)
+          perform_adjust_weight(Support.reload_for_update(reservation), new_weight: new_weight, actor: normalized_actor,
+                                                                        reason: reason, force: force,
+                                                                        force_reason: force_reason, now: now)
         end
       end
 
@@ -272,9 +285,10 @@ module ActsAtCapacity
                   Support.lock_targets_for_holders(chain, holders, date: target_date, slot: target_slot)
 
         Locking.with_locks(targets) do
-          perform_reschedule(reservation.reload, target_date: target_date, target_slot: target_slot,
-                                                 actor: Claimer::HolderContext.normalize_actor(actor),
-                                                 reason: reason, force: force, force_reason: force_reason, now: now)
+          perform_reschedule(Support.reload_for_update(reservation), target_date: target_date, target_slot: target_slot,
+                                                                     actor: Claimer::HolderContext.normalize_actor(actor),
+                                                                     reason: reason, force: force,
+                                                                     force_reason: force_reason, now: now)
         end
       end
 

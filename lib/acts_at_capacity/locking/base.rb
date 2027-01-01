@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
+require "json"
 
 module ActsAtCapacity
   module Locking
@@ -8,8 +9,14 @@ module ActsAtCapacity
       attr_reader :connection
 
       def self.canonical_key(scope, date)
-        "acts_at_capacity:#{Tenancy.lock_namespace(explicit: scope.tenant_id)}:" \
-          "#{scope.holder_type}:#{scope.holder_id}:#{date.to_date.iso8601}:#{scope.slot}"
+        JSON.generate([
+                        "acts_at_capacity",
+                        Tenancy.lock_namespace(explicit: scope.tenant_id),
+                        scope.holder_type,
+                        scope.holder_id,
+                        date.to_date.iso8601,
+                        scope.slot
+                      ])
       end
 
       def self.lock_key_digest(key)

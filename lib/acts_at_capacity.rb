@@ -53,19 +53,15 @@ module ActsAtCapacity
     end
 
     def for(holder)
-      unless defined?(HolderProxy)
-        raise ConfigurationError, "ActsAtCapacity::HolderProxy is not loaded"
-      end
+      raise ConfigurationError, "ActsAtCapacity::HolderProxy is not loaded" unless defined?(HolderProxy)
 
       HolderProxy.new(Scope.normalize_holder(holder))
     end
 
-    def expire_holds!(**kwargs)
-      unless defined?(Ledger::ExpirySweep)
-        raise ConfigurationError, "ActsAtCapacity::Ledger::ExpirySweep is not loaded"
-      end
+    def expire_holds!(**)
+      raise ConfigurationError, "ActsAtCapacity::Ledger::ExpirySweep is not loaded" unless defined?(Ledger::ExpirySweep)
 
-      Ledger::ExpirySweep.call(**kwargs)
+      Ledger::ExpirySweep.call(**)
     end
   end
 end

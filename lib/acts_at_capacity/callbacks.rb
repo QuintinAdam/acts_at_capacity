@@ -2,8 +2,8 @@
 
 module ActsAtCapacity
   module Callbacks
-    ThresholdEvent = Data.define(:holder_type, :holder_id, :tenant_id, :date, :slot, :cap, :used, :remaining, :threshold,
-                                 :reservation_id) do
+    ThresholdEvent = Data.define(:holder_type, :holder_id, :tenant_id, :date, :slot, :cap, :used,
+                                 :remaining, :threshold, :reservation_id) do
       def to_h
         {
           event: :threshold_reached,

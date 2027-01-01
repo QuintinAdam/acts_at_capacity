@@ -15,6 +15,7 @@ class FoundationTest < ActsAtCapacity::TestCase
       weekday: 1,
       cap: 25
     )
+
     assert_equal "", rule.slot
     assert_nil rule.slot_symbol
 
@@ -26,7 +27,8 @@ class FoundationTest < ActsAtCapacity::TestCase
       available: false,
       reason: "Maintenance"
     )
-    assert exc.closed?
+
+    assert_predicate exc, :closed?
 
     res = ActsAtCapacity::Reservation.create!(
       tenant_id: scope.tenant_id,
@@ -38,8 +40,9 @@ class FoundationTest < ActsAtCapacity::TestCase
       status: "held",
       expires_at: 15.minutes.from_now
     )
+
     assert_equal :am, res.slot_symbol
-    assert res.held?
+    assert_predicate res, :held?
 
     entry = ActsAtCapacity::LedgerEntry.create!(
       tenant_id: scope.tenant_id,
@@ -51,13 +54,15 @@ class FoundationTest < ActsAtCapacity::TestCase
       delta: 2,
       event_type: "held"
     )
-    assert entry.persisted?
+
+    assert_predicate entry, :persisted?
 
     bucket = ActsAtCapacity::LockBucket.create!(
       lock_key: "a" * 64,
       created_at: Time.current
     )
-    assert bucket.persisted?
+
+    assert_predicate bucket, :persisted?
   end
 
   test "ledger entries are strictly append-only and reject updates and destroys" do
@@ -69,7 +74,7 @@ class FoundationTest < ActsAtCapacity::TestCase
       event_type: "claimed"
     )
 
-    assert entry.readonly?
+    assert_predicate entry, :readonly?
     assert_raises(ActiveRecord::ReadOnlyRecord) { entry.update!(delta: 99) }
     assert_raises(ActiveRecord::ReadOnlyRecord) { entry.destroy! }
   end
@@ -87,6 +92,7 @@ class FoundationTest < ActsAtCapacity::TestCase
     ActsAtCapacity.configure do |c|
       c.current_tenant = -> { "acme_co" }
     end
+
     assert_equal "acme_co", ActsAtCapacity::Tenancy.current_tenant_id
     assert_equal "tenant:acme_co", ActsAtCapacity::Tenancy.lock_namespace
 
@@ -94,6 +100,7 @@ class FoundationTest < ActsAtCapacity::TestCase
       c.tenancy = :schema
       c.tenant_key = -> { "org_42" }
     end
+
     assert_equal "", ActsAtCapacity::Tenancy.current_tenant_id
     assert_equal "schema:org_42", ActsAtCapacity::Tenancy.lock_namespace
   end
@@ -108,6 +115,7 @@ class FoundationTest < ActsAtCapacity::TestCase
       remaining: 1,
       requested_weight: 2
     )
+
     assert_kind_of ActsAtCapacity::Error, err
     assert_includes err.message, "requested 2"
     assert_equal :pm, err.to_h[:slot]
@@ -122,7 +130,8 @@ class FoundationTest < ActsAtCapacity::TestCase
       date: Date.new(2027, 4, 1),
       cap: 5
     )
-    refute invalid_weekday.valid?
+
+    assert_not invalid_weekday.valid?
 
     invalid_window = ActsAtCapacity::Rule.new(
       holder_type: "Global",
@@ -132,7 +141,8 @@ class FoundationTest < ActsAtCapacity::TestCase
       ends_on: Date.new(2027, 4, 5),
       cap: 5
     )
-    refute invalid_window.valid?
+
+    assert_not invalid_window.valid?
   end
 
   test "callbacks collector dispatches only on commit and clears on rollback" do
@@ -155,6 +165,7 @@ class FoundationTest < ActsAtCapacity::TestCase
     assert_raises(RuntimeError) do
       ActsAtCapacity::Callbacks.with_collector do
         ActsAtCapacity::Callbacks.record(:sold_out, event)
+
         assert_empty received
         raise "boom"
       end
@@ -163,6 +174,7 @@ class FoundationTest < ActsAtCapacity::TestCase
 
     ActsAtCapacity::Callbacks.with_collector do
       ActsAtCapacity::Callbacks.record(:sold_out, event)
+
       assert_empty received
     end
     assert_equal 1, received.size

@@ -8,7 +8,7 @@ module ActsAtCapacity
       end
 
       def with_locks(sorted_keys)
-        connection.transaction(requires_new: !transaction_open?) do
+        connection.transaction(requires_new: transaction_open?) do
           apply_lock_timeout!
           acquire_advisory_locks!(sorted_keys)
           yield

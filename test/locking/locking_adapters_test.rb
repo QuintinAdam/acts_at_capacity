@@ -15,8 +15,10 @@ class LockingAdaptersTest < ActsAtCapacity::TestCase
     key_am = ActsAtCapacity::Locking::Base.canonical_key(@scope_am, @date)
     key_day = ActsAtCapacity::Locking::Base.canonical_key(@scope_day, @date)
 
-    assert_equal "acts_at_capacity:default:Location:#{@location.id}:2027-03-10:am", key_am
-    assert_equal "acts_at_capacity:default:Location:#{@location.id}:2027-03-10:", key_day
+    assert_equal JSON.generate(["acts_at_capacity", "default", "Location", @location.id.to_s, "2027-03-10", "am"]),
+                 key_am
+    assert_equal JSON.generate(["acts_at_capacity", "default", "Location", @location.id.to_s, "2027-03-10", ""]),
+                 key_day
   end
 
   test "lock_key_digest returns deterministic signed 64-bit integer" do
@@ -46,7 +48,8 @@ class LockingAdaptersTest < ActsAtCapacity::TestCase
 
     assert_equal 3, keys.size
     assert_equal keys.sort, keys
-    assert_equal "acts_at_capacity:default:Location:#{@location.id}:2027-03-10:", keys.first
+    assert_equal JSON.generate(["acts_at_capacity", "default", "Location", @location.id.to_s, "2027-03-10", ""]),
+                 keys.first
   end
 
   test "auto adapter selection matches current connection" do
@@ -97,10 +100,23 @@ class LockingAdaptersTest < ActsAtCapacity::TestCase
     result = adapter.with_locks(sorted) { :ok }
 
     assert_equal :ok, result
-    assert_equal [:tx, true], executed[0]
+    assert_equal [:tx, false], executed[0]
     assert_equal "SET LOCAL lock_timeout = '2500ms'", executed[1]
     assert_match(/SELECT pg_advisory_xact_lock\(-?\d+::bigint\)/, executed[2])
     assert_match(/SELECT pg_advisory_xact_lock\(-?\d+::bigint\)/, executed[3])
+
+    # When already inside a transaction, requires_new must be true (savepoint)
+    nested_executed = []
+    nested_conn = Object.new
+    nested_conn.define_singleton_method(:transaction_open?) { true }
+    nested_conn.define_singleton_method(:transaction) do |requires_new: false, &blk|
+      nested_executed << [:tx, requires_new]
+      blk.call
+    end
+    nested_conn.define_singleton_method(:execute) { |sql| nested_executed << sql }
+    ActsAtCapacity::Locking::PostgresAdvisory.new(nested_conn).with_locks(sorted) { :nested_ok }
+
+    assert_equal [:tx, true], nested_executed[0]
   end
 
   test "postgres advisory adapter translates lock timeout into LockTimeoutError" do
