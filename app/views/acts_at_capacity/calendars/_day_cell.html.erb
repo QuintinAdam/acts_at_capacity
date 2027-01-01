@@ -1,3 +1,6 @@
+<% routes = aac_route_proxy %>
+<% current_month = local_assigns[:month]&.strftime("%Y-%m") %>
+<% months_param = local_assigns[:months] %>
 <% if day.present? %>
   <div class="<%= aac_day_state_class(day) %>"
        data-date="<%= day.date.iso8601 %>"
@@ -14,9 +17,8 @@
         <span class="aac-cap-text">CAP 0</span>
       <% else %>
         <span class="aac-cap-text"><%= day.used %> / <%= day.cap %></span>
-        <div class="aac-meter" aria-hidden="true">
-          <div class="aac-meter-fill" style="width: <%= aac_utilization_percent(day) %>%"></div>
-        </div>
+        <progress class="aac-meter" value="<%= aac_utilization_percent(day) %>" max="100"
+                  aria-label="Utilization <%= aac_utilization_percent(day) %>%"></progress>
       <% end %>
       <% if day.respond_to?(:over?) && day.over? %>
         <span class="aac-over-badge">+<%= day.overflow %> OVER</span>
@@ -26,18 +28,22 @@
     <div class="aac-day-actions">
       <% if day.respond_to?(:toggle_action) && day.toggle_action.present? %>
         <%= button_to aac_toggle_label(day.toggle_action),
-                      acts_at_capacity.toggle_exception_path,
+                      routes.toggle_exception_path,
                       method: :post,
-                      params: { holder_key: holder_key, date: day.date.iso8601, slot: slot },
+                      params: { holder_key: holder_key, date: day.date.iso8601, slot: slot,
+                                month: current_month, months: months_param }.compact,
                       class: "aac-mini-btn",
                       data: { action: "click->capacity#markBusy" } %>
       <% end %>
-      <%= form_with url: acts_at_capacity.upsert_date_rule_path,
+      <%= form_with url: routes.upsert_date_rule_path,
                     method: :post,
-                    class: "aac-mini-cap-form" do %>
+                    class: "aac-mini-cap-form",
+                    data: { action: "submit->capacity#markBusy" } do %>
         <%= hidden_field_tag :holder_key, holder_key %>
         <%= hidden_field_tag :date, day.date.iso8601 %>
         <%= hidden_field_tag :slot, slot %>
+        <%= hidden_field_tag :month, current_month if current_month.present? %>
+        <%= hidden_field_tag :months, months_param if months_param.present? %>
         <%= number_field_tag :cap,
                              day.cap,
                              min: 0,

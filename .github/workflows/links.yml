@@ -1,6 +1,17 @@
 name: Link Check
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "CONTRIBUTING.md"
+      - "SECURITY.md"
+      - "CODE_OF_CONDUCT.md"
+      - "CHANGELOG.md"
+      - "docs/**"
+      - "templates/**"
+      - "skills/**"
   pull_request:
     paths:
       - "README.md"
@@ -10,6 +21,7 @@ on:
       - "CHANGELOG.md"
       - "docs/**"
       - "templates/**"
+      - "skills/**"
   schedule:
     - cron: '41 5 * * 3'
   workflow_dispatch:
@@ -36,5 +48,5 @@ jobs:
             --exclude-all-private
             --accept 200,429
             --fallback-extensions md
-            ./README.md ./CONTRIBUTING.md ./SECURITY.md ./CODE_OF_CONDUCT.md ./CHANGELOG.md ./docs/guide/index.html ./docs/wiki ./templates
+            ./README.md ./CONTRIBUTING.md ./SECURITY.md ./CODE_OF_CONDUCT.md ./CHANGELOG.md ./docs/guide/index.html ./docs/wiki ./templates ./skills
           fail: true

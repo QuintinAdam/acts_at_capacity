@@ -2,7 +2,7 @@
 
 `acts_at_capacity` separates capacity **rules**, availability **exceptions**, timezone **cutoffs**, and transactional **ledger** entries into clean, composable layers.
 
-![Precedence and calendar state diagram](../diagrams/precedence.svg)
+![Cap precedence and dual enforcement diagram](https://raw.githubusercontent.com/QuintinAdam/acts_at_capacity/main/docs/diagrams/precedence.svg)
 
 ## 1. Cap Rule Precedence (Highest to Lowest)
 
@@ -72,7 +72,7 @@ Key invariants:
 Cutoff rules accept three formats:
 
 1. **String (`"HH:MM"`):** `cutoff: "14:00"` evaluated in the holder's IANA time zone.
-2. **Weekday Hash:** `cutoff: { 6 => "12:00", default: "14:00" }`.
-3. **Callable (`Proc`):** `cutoff: ->(date, slot) { slot == :am ? "09:00" : "14:00" }`.
+2. **Weekday Hash:** `cutoff: { 6 => "12:00", default: "14:00" }` (string weekday keys like `"6"` and explicit `nil` disables are also honored).
+3. **Callable (`Proc`):** `cutoff: ->(date:, slot:, holder: nil) { slot == :am ? "09:00" : "14:00" }`.
 
 Business-day lead time calculation honors `skip_closed_days: true` and `skip_weekends: false` so `earliest_available_date` naturally jumps over holidays and closed weekdays.

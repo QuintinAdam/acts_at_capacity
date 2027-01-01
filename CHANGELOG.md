@@ -46,8 +46,8 @@ Initial public launch of `acts_at_capacity` — atomic capacity caps, availabili
 
 ### Verified Release Metrics (`v0.1.0`)
 
-- Unit tests: **147 runs / 825 assertions** (SQLite 3, 0 failures) · **147 runs / 824 assertions** (PostgreSQL 18.7, 0 failures, 1 SQLite-only skip)
-- Concurrency stress tests: **7 scenarios / 103 assertions** (0 failures, 0 oversells, 0 deadlocks, 0 ledger drift)
-- 50 threads racing for 5 slots: PostgreSQL 18.7 **~97–197ms** (latest **197.21ms**), SQLite 3.55.0 WAL **~53–70ms** (latest **69.89ms**) — exactly 5 confirmed, 45 rejected with `CapacityExceededError`
-- RuboCop: **81 files inspected, 0 offenses**
+- Unit tests: **174 runs / 957 assertions** (SQLite 3, 0 failures) · **174 runs / 956 assertions** (PostgreSQL 18.7, 0 failures, 1 SQLite-only skip)
+- Concurrency stress tests: **10 scenarios / 135 assertions** (0 failures, 0 oversells, 0 deadlocks, 0 ledger drift)
+- 50 threads racing for 5 slots: PostgreSQL 18.7 **63.12ms**, SQLite 3.55.0 WAL **36.38ms** — exactly 5 confirmed, 45 rejected with `CapacityExceededError`
+- RuboCop: **82 files inspected, 0 offenses**
 - Clean-room audit: `CLEAN_ROOM_AUDIT_PASSED`

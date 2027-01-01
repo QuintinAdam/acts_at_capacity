@@ -2,7 +2,7 @@
 
 `acts_at_capacity` is engineered so competing checkouts, background expiry sweeps, and admin reschedules never oversell or deadlock.
 
-![Atomic claim and sorted lock flow diagram](../diagrams/concurrency-flow.svg)
+![Atomic claim and sorted lock flow diagram](https://raw.githubusercontent.com/QuintinAdam/acts_at_capacity/main/docs/diagrams/concurrency-flow.svg)
 
 ## 1. Cross-DB Lock Adapters
 
@@ -72,7 +72,7 @@ hub.capacity_ledger.usage_at(date: Date.tomorrow, slot: :pm, at: 1.hour.ago)
 
 # Compare active reservation weights against summed ledger deltas
 report = hub.capacity_ledger.reconcile(from: 30.days.ago.to_date, to: Date.current)
-# => { balanced: true, checked_scopes: 30, discrepancies: [] }
+# => { balanced: true, checked_scopes: 30, pending_expiry_weight: 0, discrepancies: [] }
 ```
 
 ## 5. After-Commit Callbacks
@@ -83,12 +83,12 @@ Callbacks queued via `config.on_threshold_reached`, `config.on_sold_out`, `confi
 
 | Metric | Result |
 | --- | --- |
-| Unit tests (SQLite 3) | **147 runs / 825 assertions** (`0` failures) |
-| Unit tests (PostgreSQL 18.7) | **147 runs / 824 assertions** (`0` failures, `1` SQLite-only skip) |
-| Concurrency stress suite | **7 scenarios / 103 assertions** (`0` failures, `0` oversells, `0` deadlocks, `0` ledger drift) |
-| 50 threads racing for 5 slots (PG 18.7) | **~97–197ms** (latest **197.21ms**) — 5 confirmed, 45 rejected (`CapacityExceededError`) |
-| 50 threads racing for 5 slots (SQLite 3.55.0 WAL) | **~53–70ms** (latest **69.89ms**) — 5 confirmed, 45 rejected (`CapacityExceededError`) |
-| RuboCop | **81 files inspected, 0 offenses** |
+| Unit tests (SQLite 3) | **174 runs / 957 assertions** (`0` failures) |
+| Unit tests (PostgreSQL 18.7) | **174 runs / 956 assertions** (`0` failures, `1` SQLite-only skip) |
+| Concurrency stress suite | **10 scenarios / 135 assertions** (`0` failures, `0` oversells, `0` deadlocks, `0` ledger drift) |
+| 50 threads racing for 5 slots (PG 18.7) | **63.12ms** — 5 confirmed, 45 rejected (`CapacityExceededError`) |
+| 50 threads racing for 5 slots (SQLite 3.55.0 WAL) | **36.38ms** — 5 confirmed, 45 rejected (`CapacityExceededError`) |
+| RuboCop | **82 files inspected, 0 offenses** |
 | Clean-room audit | `CLEAN_ROOM_AUDIT_PASSED` |
 
 > Local verified stress benchmarks cover **PostgreSQL 18.7** and **SQLite 3.55.0 WAL**. The `MysqlBucket` adapter is **CI-tested against MySQL 8**.

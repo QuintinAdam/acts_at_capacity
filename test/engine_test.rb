@@ -33,103 +33,14 @@ end
 class EngineTest < ActsAtCapacity::TestCase
   include Rack::Test::Methods
 
-  FakeDay = Data.define(:date, :state, :cap, :used, :toggle_action, :over?, :overflow, :bookable?)
-
-  class FakeCalendarGrid
-    def self.build(_holder, from:, to:, slot: nil, now: nil) # rubocop:disable Lint/UnusedMethodArgument
-      new(from, to)
-    end
-
-    def initialize(from, to)
-      @from = from
-      @to = to
-      @days = (from..to).map do |d|
-        FakeDay.new(
-          date: d,
-          state: d.day == 10 ? :full : :open,
-          cap: 10,
-          used: d.day == 10 ? 12 : 3,
-          toggle_action: d.day == 10 ? :undo : :close,
-          over?: d.day == 10,
-          overflow: d.day == 10 ? 2 : 0,
-          bookable?: d.day != 10
-        )
-      end.index_by(&:date)
-    end
-
-    def months
-      [@from.beginning_of_month]
-    end
-
-    def day(date)
-      @days[date]
-    end
-  end
-
-  class FakeExceptionsService
-    cattr_accessor :calls, default: []
-
-    def self.toggle_date!(holder, date, slot: nil, reason: nil, actor: nil)
-      calls << [holder, date, slot, reason, actor]
-    end
-  end
-
-  class FakeLimitsService
-    cattr_accessor :calls, default: []
-
-    def self.set_date_cap!(holder, date, cap, slot: nil, metadata: {})
-      calls << [:date, holder, date, cap, slot, metadata]
-    end
-
-    def self.set_weekday_cap!(holder, weekday, cap, slot: nil, metadata: {})
-      calls << [:weekday, holder, weekday, cap, slot, metadata]
-    end
-
-    def self.cap_for(_holder, _date, slot: nil) # rubocop:disable Lint/UnusedMethodArgument
-      10
-    end
-  end
-
   def app
     EngineTestApp::Application
-  end
-
-  def setup
-    super
-    FakeExceptionsService.calls = []
-    FakeLimitsService.calls = []
   end
 
   def authorize_admin!
     ActsAtCapacity.configure do |c|
       c.authenticate_admin = ->(_controller) {}
     end
-  end
-
-  def with_engine_services
-    defined_consts = []
-    [
-      [:Calendar, :Grid, FakeCalendarGrid],
-      [:Calendar, :Exceptions, FakeExceptionsService],
-      [:Limits, :Manager, FakeLimitsService]
-    ].each do |ns_name, const_name, target|
-      ns = if ActsAtCapacity.const_defined?(ns_name, false)
-             ActsAtCapacity.const_get(ns_name, false)
-           else
-             mod = Module.new
-             ActsAtCapacity.const_set(ns_name, mod)
-             defined_consts << [ActsAtCapacity, ns_name]
-             mod
-           end
-      next if ns.const_defined?(const_name, false)
-
-      ns.const_set(const_name, target)
-      defined_consts << [ns, const_name]
-    end
-
-    yield
-  ensure
-    defined_consts.reverse_each { |mod, name| mod.send(:remove_const, name) if mod.const_defined?(name, false) }
   end
 
   test "engine is fail-closed with 403 Forbidden by default on every route" do
@@ -314,5 +225,80 @@ class EngineTest < ActsAtCapacity::TestCase
     assert_equal 200, last_response.status
     assert_includes last_response.body, "Tenant A visible override"
     assert_not_includes last_response.body, "Tenant B hidden override"
+  end
+
+  module Shop
+    class Hub < ActiveRecord::Base
+      self.table_name = "locations"
+      include ActsAtCapacity::Model
+
+      acts_at_capacity(time_zone: "UTC", slots: %i[am pm])
+    end
+  end
+
+  test "calendar handles namespaced ActiveRecord holder keys" do
+    authorize_admin!
+    hub = Shop::Hub.create!(name: "Namespaced Hub", time_zone: "UTC")
+    ActsAtCapacity.for(hub).set_date_cap!(Date.new(2027, 5, 10), 12)
+
+    get "/capacity/calendars/EngineTest::Shop::Hub:#{hub.id}?month=2027-05"
+
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, "EngineTest::Shop::Hub:#{hub.id}"
+    assert_includes last_response.body, "0 / 12"
+    assert_includes last_response.body, "<progress class=\"aac-meter\""
+    assert_not_includes last_response.body, "style=\"width:"
+  end
+
+  test "multi-month calendar preserves months param across navigation and turbo stream updates flash" do
+    authorize_admin!
+    ActsAtCapacity.for(:global).set_date_cap!(Date.new(2027, 5, 10), 10)
+
+    get "/capacity/calendars/global?month=2027-05&months=3"
+
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, "months=3"
+    assert_includes last_response.body, "May – Jul 2027"
+
+    header "Accept", "text/vnd.turbo-stream.html"
+    post "/capacity/exceptions/toggle", holder_key: "global", date: "2027-05-10", month: "2027-05", months: 3
+
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, 'target="aac_calendar_frame"'
+    assert_includes last_response.body, 'target="aac_flash"'
+    assert_includes last_response.body, "months=3"
+  end
+
+  test "non-scalar params do not raise 500 and diagnostics rescues ConfigurationError" do
+    authorize_admin!
+    get "/capacity/calendars/global", month: %w[bad array]
+
+    assert_equal 200, last_response.status
+
+    ActsAtCapacity.configure do |c|
+      c.tenancy = :column
+      c.current_tenant = -> {}
+    end
+    get "/capacity/diagnostics"
+
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, "Configuration Warning"
+  end
+
+  test "diagnostics renders active global over-capacity day and rules reject overflow cap with 422" do
+    authorize_admin!
+    future_date = Date.current + 3
+    ActsAtCapacity.for(:global).set_date_cap!(future_date, 2)
+    ActsAtCapacity.for(:global).claim_capacity!(date: future_date, weight: 4, force: true, force_reason: "VIP")
+
+    get "/capacity/diagnostics"
+
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, "Over-Capacity Days"
+    assert_includes last_response.body, "+2"
+
+    post "/capacity/rules/date", holder_key: "global", date: future_date.iso8601, cap: 3_000_000_000
+
+    assert_equal 422, last_response.status
   end
 end

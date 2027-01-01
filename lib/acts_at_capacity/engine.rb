@@ -13,6 +13,12 @@ if defined?(Rails::Engine)
           ]
         end
       end
+
+      initializer "acts_at_capacity.helpers" do
+        ActiveSupport.on_load(:action_controller_base) do
+          helper ActsAtCapacity::CalendarHelper
+        end
+      end
     end
   end
 end

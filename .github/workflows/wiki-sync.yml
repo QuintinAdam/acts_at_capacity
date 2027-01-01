@@ -29,9 +29,15 @@ jobs:
         run: |
           set -euo pipefail
           wiki_dir="$RUNNER_TEMP/wiki"
-          if ! git clone "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" "$wiki_dir" 2>/dev/null; then
-            echo "::notice::GitHub Wiki is not initialized yet. Enable Settings -> Features -> Wikis and create one placeholder page, then re-run this workflow."
-            exit 0
+          clone_err="$(mktemp)"
+          trap 'rm -f "$clone_err"' EXIT
+          if ! git clone "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" "$wiki_dir" 2>"$clone_err"; then
+            if grep -qiE "repository not found|does not exist" "$clone_err"; then
+              echo "::notice::GitHub Wiki is not initialized yet. Enable Settings -> Features -> Wikis and create one placeholder page, then re-run this workflow."
+              exit 0
+            fi
+            cat "$clone_err" >&2
+            exit 1
           fi
           cp docs/wiki/*.md "$wiki_dir/"
           cd "$wiki_dir"

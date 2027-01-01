@@ -1,23 +1,41 @@
 <%
-  resolved_month = local_assigns[:month] || Date.current.beginning_of_month
+  resolved_month = (local_assigns[:month] || Date.current).to_date.beginning_of_month
   resolved_slot = local_assigns[:slot]
   resolved_holder = local_assigns[:holder] || :global
   resolved_key = local_assigns[:holder_key] || aac_holder_key(resolved_holder)
+  months_count = [(local_assigns[:months] || 1).to_i, 1].max.clamp(1, 12)
   resolved_calendar = local_assigns[:calendar]
-  months_to_render = resolved_calendar.respond_to?(:months) && resolved_calendar.months.present? ? resolved_calendar.months : [resolved_month]
+  if resolved_calendar.nil?
+    range_end = (resolved_month >> (months_count - 1)).end_of_month
+    resolved_calendar = ActsAtCapacity.for(resolved_holder).capacity_calendar(
+      from: resolved_month,
+      to: range_end,
+      slot: resolved_slot
+    )
+  end
+  months_to_render = if resolved_calendar.respond_to?(:months) && resolved_calendar.months.present?
+                       resolved_calendar.months
+                     else
+                       Array.new(months_count) { |i| resolved_month >> i }
+                     end
+  effective_months = months_to_render.size
+  months_param = effective_months > 1 ? effective_months : nil
   prev_month = (resolved_month << 1).strftime("%Y-%m")
   next_month = (resolved_month >> 1).strftime("%Y-%m")
+  routes = aac_route_proxy
 %>
 <turbo-frame id="aac_calendar_frame">
-  <div class="aac-calendar-shell" data-controller="capacity">
+  <div class="aac-calendar-shell"
+       data-controller="capacity"
+       data-action="turbo:submit-end->capacity#clearBusy turbo:frame-load->capacity#clearBusy turbo:fetch-request-error->capacity#clearBusy">
     <div class="aac-calendar-toolbar">
       <div class="aac-month-nav">
         <%= link_to "Prev",
-                    acts_at_capacity.calendar_path(resolved_key, month: prev_month, slot: resolved_slot),
+                    routes.calendar_path(resolved_key, month: prev_month, months: months_param, slot: resolved_slot),
                     class: "aac-btn aac-btn-ghost" %>
-        <span class="aac-month-label"><%= resolved_month.strftime("%B %Y") %></span>
+        <span class="aac-month-label"><%= aac_month_range_label(months_to_render) %></span>
         <%= link_to "Next",
-                    acts_at_capacity.calendar_path(resolved_key, month: next_month, slot: resolved_slot),
+                    routes.calendar_path(resolved_key, month: next_month, months: months_param, slot: resolved_slot),
                     class: "aac-btn aac-btn-ghost" %>
       </div>
 
@@ -49,6 +67,8 @@
                            day: day,
                            date: date,
                            holder_key: resolved_key,
+                           month: resolved_month,
+                           months: months_param,
                            slot: resolved_slot %>
               <% else %>
                 <div class="aac-day aac-day-pad" aria-hidden="true"></div>

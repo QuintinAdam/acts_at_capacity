@@ -421,19 +421,33 @@
 }
 
 .aac-meter {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
   height: 4px;
   width: 100%;
   background: var(--aac-slate);
   margin-top: 4px;
 }
 
-.aac-meter-fill {
-  height: 100%;
+.aac-meter::-webkit-progress-bar {
+  background: var(--aac-slate);
+}
+
+.aac-meter::-webkit-progress-value {
   background: var(--aac-emerald);
 }
 
-.aac-state-full .aac-meter-fill,
-.aac-day-over .aac-meter-fill { background: var(--aac-crimson); }
+.aac-meter::-moz-progress-bar {
+  background: var(--aac-emerald);
+}
+
+.aac-state-full .aac-meter::-webkit-progress-value,
+.aac-day-over .aac-meter::-webkit-progress-value { background: var(--aac-crimson); }
+
+.aac-state-full .aac-meter::-moz-progress-bar,
+.aac-day-over .aac-meter::-moz-progress-bar { background: var(--aac-crimson); }
 
 .aac-over-badge {
   display: inline-block;

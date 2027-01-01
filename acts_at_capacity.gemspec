@@ -28,9 +28,9 @@ Gem::Specification.new do |spec|
   spec.metadata["rubygems_mfa_required"] = "true"
 
   spec.files = Dir.glob(
-    "{lib,app,config,skills}/**/*",
-    File::FNM_DOTMATCH
-  ).select { |path| File.file?(path) } + %w[LICENSE README.md CHANGELOG.md].select { |path| File.file?(path) }
+    "{lib,app,config,skills}/**/*"
+  ).select { |path| File.file?(path) && !File.basename(path).start_with?(".") } +
+               %w[LICENSE README.md CHANGELOG.md].select { |path| File.file?(path) }
 
   spec.require_paths = ["lib"]
 

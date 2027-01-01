@@ -77,7 +77,7 @@
 
     <rect x="74" y="14" width="96" height="19" rx="3" fill="#F59E0B" fill-opacity="0.14"/>
     <text x="82" y="27" font-family="Menlo, Monaco, monospace" font-size="10" font-weight="700" fill="#F59E0B" letter-spacing="0.8">DATE WINDOW</text>
-    <text x="182" y="28" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">priority DESC, narrowest span ASC</text>
+    <text x="182" y="28" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">priority DESC, span ASC, created_at DESC, id DESC</text>
 
     <text x="74" y="51" font-family="Helvetica Neue, Arial, sans-serif" font-size="19" font-weight="700" fill="#F6F4EF">Named Window Cap</text>
     <text x="74" y="70" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#8B949E">Seasonal campaigns or blackout ranges; ties break to shortest date span.</text>
@@ -193,6 +193,6 @@
   <!-- Footer rail -->
   <line x1="52" y1="596" x2="1148" y2="596" stroke="#21262D" stroke-width="1"/>
   <circle cx="58" cy="624" r="3.5" fill="#10B981"/>
-  <text x="70" y="628" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">Identical resolver powers <tspan fill="#F6F4EF">capacity_cap_for</tspan>, <tspan fill="#F6F4EF">Calendar::Grid</tspan>, <tspan fill="#F6F4EF">hold!</tspan>, and <tspan fill="#F6F4EF">reserve!</tspan></text>
+  <text x="70" y="628" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">Identical resolver powers <tspan fill="#F6F4EF">capacity_cap_for</tspan>, <tspan fill="#F6F4EF">Calendar::Grid</tspan>, <tspan fill="#F6F4EF">claim_hold!</tspan>, and <tspan fill="#F6F4EF">claim_capacity!</tspan></text>
   <text x="1148" y="628" text-anchor="end" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">acts_at_capacity v0.1.0</text>
 </svg>

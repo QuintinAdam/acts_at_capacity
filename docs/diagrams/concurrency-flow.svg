@@ -121,8 +121,8 @@
     <text x="16" y="52" font-family="Helvetica Neue, Arial, sans-serif" font-size="16" font-weight="700" fill="#F6F4EF">Strictly After-Commit</text>
     <text x="16" y="71" font-family="Helvetica Neue, Arial, sans-serif" font-size="16" font-weight="700" fill="#F6F4EF">Callbacks</text>
     <line x1="16" y1="86" x2="192" y2="86" stroke="#21262D" stroke-width="1"/>
-    <text x="16" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="12" fill="#8B949E">• on_capacity_reached</text>
-    <text x="16" y="124" font-family="Helvetica Neue, Arial, sans-serif" font-size="12" fill="#8B949E">• on_hold_created / expired</text>
+    <text x="16" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#8B949E">• on_threshold_reached / sold_out</text>
+    <text x="16" y="124" font-family="Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#8B949E">• on_hold_expired / forced_override</text>
     <rect x="16" y="135" width="176" height="21" rx="3" fill="#0D1117"/>
     <text x="104" y="149" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="10" fill="#F6F4EF">SAFE FOR JOBS &amp; WEBHOOKS</text>
   </g>
@@ -136,7 +136,7 @@
   <line x1="48" y1="422" x2="1232" y2="422" stroke="#21262D" stroke-width="1"/>
   <circle cx="56" cy="448" r="4" fill="#10B981"/>
   <text x="68" y="452" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">
-    VERIFIED 50→5 RACE:  <tspan fill="#F6F4EF">PostgreSQL 18.7</tspan> ~97–197ms (latest 197.21ms)  ·  <tspan fill="#F6F4EF">SQLite 3.55.0 WAL</tspan> ~53–70ms (latest 69.89ms)  ·  <tspan fill="#10B981">5 confirmed / 45 rejected</tspan>
+    VERIFIED 50→5 RACE:  <tspan fill="#F6F4EF">PostgreSQL 18.7</tspan> 63.12ms  ·  <tspan fill="#F6F4EF">SQLite 3.55.0 WAL</tspan> 36.38ms  ·  <tspan fill="#10B981">5 confirmed / 45 rejected</tspan>
   </text>
   <text x="1232" y="452" text-anchor="end" font-family="Menlo, Monaco, monospace" font-size="11" fill="#8B949E">0 oversells · 0 deadlocks</text>
 </svg>

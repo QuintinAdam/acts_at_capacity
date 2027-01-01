@@ -59,5 +59,27 @@ module ActsAtCapacity
     def aac_weekday_headers
       Date::ABBR_DAYNAMES
     end
+
+    def aac_route_proxy
+      if respond_to?(:toggle_exception_path) && respond_to?(:upsert_date_rule_path) && respond_to?(:calendar_path)
+        self
+      elsif respond_to?(:acts_at_capacity)
+        acts_at_capacity
+      else
+        ActsAtCapacity::Engine.routes.url_helpers
+      end
+    end
+
+    def aac_month_range_label(months_to_render)
+      return months_to_render.first.strftime("%B %Y") if months_to_render.size <= 1
+
+      first = months_to_render.first
+      last = months_to_render.last
+      if first.year == last.year
+        "#{first.strftime("%b")} – #{last.strftime("%b %Y")}"
+      else
+        "#{first.strftime("%b %Y")} – #{last.strftime("%b %Y")}"
+      end
+    end
   end
 end

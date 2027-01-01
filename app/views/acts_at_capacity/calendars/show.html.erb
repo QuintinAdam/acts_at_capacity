@@ -1,3 +1,4 @@
+<% months_param = @months_count && @months_count > 1 ? @months_count : nil %>
 <section class="aac-page-header">
   <div>
     <p class="aac-eyebrow">CAPACITY CALENDAR</p>
@@ -8,11 +9,11 @@
     <% if @slots.present? %>
       <div class="aac-slot-tabs" role="tablist" aria-label="Slot filter">
         <%= link_to "All day",
-                    calendar_path(@holder_key, month: @month.strftime("%Y-%m")),
+                    calendar_path(@holder_key, month: @month.strftime("%Y-%m"), months: months_param),
                     class: "aac-pill #{@slot.nil? ? "aac-pill-active" : ""}" %>
         <% @slots.each do |slot_name| %>
           <%= link_to slot_name.to_s.upcase,
-                      calendar_path(@holder_key, month: @month.strftime("%Y-%m"), slot: slot_name),
+                      calendar_path(@holder_key, month: @month.strftime("%Y-%m"), months: months_param, slot: slot_name),
                       class: "aac-pill #{@slot == slot_name.to_sym ? "aac-pill-active" : ""}" %>
         <% end %>
       </div>
@@ -31,6 +32,7 @@
              holder_key: @holder_key,
              calendar: @calendar,
              month: @month,
+             months: months_param,
              slot: @slot %>
 <% end %>
 
@@ -39,6 +41,7 @@
   <%= form_with url: upsert_weekday_rule_path, method: :post, class: "aac-inline-form" do %>
     <%= hidden_field_tag :holder_key, @holder_key %>
     <%= hidden_field_tag :month, @month.strftime("%Y-%m") %>
+    <%= hidden_field_tag :months, months_param if months_param.present? %>
     <%= hidden_field_tag :slot, @slot %>
     <label class="aac-field">
       <span class="aac-label">Weekday</span>

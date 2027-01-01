@@ -27,6 +27,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag || github.ref }}
           persist-credentials: false
 
       - name: Set up Ruby 3.4
@@ -35,10 +36,23 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: true
 
-      - name: Verify release checks (tests, RuboCop, clean-room audit)
+      - name: Verify release tag matches gem version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          gem_version="$(ruby -Ilib -e 'require "acts_at_capacity/version"; print ActsAtCapacity::VERSION')"
+          expected="v${gem_version}"
+          if [[ "${TAG}" != "${expected}" ]]; then
+            echo "Release tag ${TAG} does not match ActsAtCapacity::VERSION (${expected})" >&2
+            exit 1
+          fi
+
+      - name: Verify release checks (tests, stress, RuboCop, clean-room audit)
         run: |
           set -euo pipefail
           bundle exec rake test
+          bundle exec rake test:stress
           bundle exec rubocop
           bash script/clean_room_audit.sh
 

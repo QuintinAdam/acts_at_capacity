@@ -17,15 +17,5 @@ module ActsAtCapacity
       @calendar_error = e.message
       @slots = []
     end
-
-    private
-
-    def parse_months_param(raw)
-      return 1 if raw.blank?
-
-      Integer(raw).clamp(1, 12)
-    rescue ArgumentError, TypeError
-      1
-    end
   end
 end

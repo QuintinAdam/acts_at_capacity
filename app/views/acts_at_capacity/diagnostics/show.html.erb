@@ -1,12 +1,19 @@
 <section class="aac-page-header">
   <div>
-    <p class="aac-eyebrow">SYSTEM OVERVIEW</p>
+    <p class="aac-eyebrow">SYSTEM OVERVIEW · <%= @tenancy_mode.to_s.upcase %> TENANCY · <%= @lock_adapter.to_s.upcase %> LOCK</p>
     <h1 class="aac-title">Capacity Diagnostics</h1>
   </div>
   <div>
     <%= link_to "Open Global Calendar", calendar_path("global"), class: "aac-btn aac-btn-primary" %>
   </div>
 </section>
+
+<% if @config_error.present? %>
+  <div class="aac-panel aac-panel-warning">
+    <p class="aac-panel-title">Configuration Warning</p>
+    <p class="aac-muted"><%= @config_error %></p>
+  </div>
+<% end %>
 
 <section class="aac-kpi-grid" aria-label="Capacity metrics">
   <div class="aac-kpi">
@@ -68,8 +75,9 @@
       </thead>
       <tbody>
         <% @over_days.each do |row| %>
+          <% row_key = aac_holder_key(row[:holder_type], row[:holder_id]) %>
           <tr>
-            <td><%= aac_holder_key(row[:holder_type], row[:holder_id]) %></td>
+            <td><%= link_to row_key, calendar_path(row_key, month: row[:date].strftime("%Y-%m"), slot: row[:slot]), class: "aac-pill" %></td>
             <td class="aac-mono"><%= row[:date].iso8601 %></td>
             <td><%= row[:slot] || "all-day" %></td>
             <td class="aac-mono"><%= row[:used] %> / <%= row[:cap] %></td>
@@ -98,8 +106,9 @@
         </thead>
         <tbody>
           <% @active_holds.each do |hold| %>
+            <% hold_key = aac_holder_key(hold.holder_type, hold.holder_id) %>
             <tr>
-              <td><%= aac_holder_key(hold.holder_type, hold.holder_id) %></td>
+              <td><%= link_to hold_key, calendar_path(hold_key, month: hold.date.strftime("%Y-%m"), slot: hold.slot_symbol), class: "aac-pill" %></td>
               <td class="aac-mono"><%= hold.date.iso8601 %></td>
               <td class="aac-mono"><%= hold.weight %></td>
               <td class="aac-mono"><%= hold.expires_at&.utc&.strftime("%H:%M:%S UTC") %></td>
@@ -107,6 +116,9 @@
           <% end %>
         </tbody>
       </table>
+      <% if @active_holds_count > @active_holds.size %>
+        <p class="aac-muted">Showing first <%= @active_holds.size %> of <%= @active_holds_count %> active holds.</p>
+      <% end %>
     <% else %>
       <p class="aac-muted">No active checkout holds.</p>
     <% end %>
@@ -121,20 +133,26 @@
             <th>Holder</th>
             <th>Date</th>
             <th>Weight</th>
+            <th>Actor</th>
             <th>Reason</th>
           </tr>
         </thead>
         <tbody>
           <% @forced_overrides.each do |res| %>
+            <% res_key = aac_holder_key(res.holder_type, res.holder_id) %>
             <tr>
-              <td><%= aac_holder_key(res.holder_type, res.holder_id) %></td>
+              <td><%= link_to res_key, calendar_path(res_key, month: res.date.strftime("%Y-%m"), slot: res.slot_symbol), class: "aac-pill" %></td>
               <td class="aac-mono"><%= res.date.iso8601 %></td>
               <td class="aac-mono"><%= res.weight %></td>
+              <td><%= res.actor || "—" %></td>
               <td><%= res.force_reason || "—" %></td>
             </tr>
           <% end %>
         </tbody>
       </table>
+      <% if @forced_count > @forced_overrides.size %>
+        <p class="aac-muted">Showing latest <%= @forced_overrides.size %> of <%= @forced_count %> forced overrides.</p>
+      <% end %>
     <% else %>
       <p class="aac-muted">No forced overrides recorded.</p>
     <% end %>

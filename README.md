@@ -190,11 +190,11 @@ hold = zone.claim_hold!(
 # Confirm after payment succeeds
 hold.confirm!(reservable: order, actor: current_user)
 
-# Or extend / release / modify under sorted locks
-hold.extend!(ttl: 10.minutes)
-hold.release!(reason: "payment_cancelled", actor: current_user)
-hold.adjust_weight!(new_weight: 3, actor: admin, reason: "Customer added item")
-hold.reschedule!(to_date: Date.tomorrow + 2, to_slot: :am, actor: current_user)
+# Or, while still active (before confirming / releasing):
+# hold.extend!(ttl: 10.minutes)
+# hold.adjust_weight!(new_weight: 3, actor: admin, reason: "Customer added item")
+# hold.reschedule!(to_date: Date.tomorrow + 2, to_slot: :am, actor: current_user)
+# hold.release!(reason: "payment_cancelled", actor: current_user)
 
 # Non-bang claim returning a Result object
 result = hub.claim_capacity(date: Date.tomorrow, weight: 1)
@@ -228,7 +228,7 @@ ActsAtCapacity.expire_holds!(batch_size: 500)
 
 # Verify zero drift between active reservations and append-only ledger
 report = hub.capacity_ledger.reconcile(from: 30.days.ago.to_date, to: Date.current)
-# => { balanced: true, checked_scopes: 30, discrepancies: [] }
+# => { balanced: true, checked_scopes: 30, pending_expiry_weight: 0, discrepancies: [] }
 ```
 
 ---
@@ -238,7 +238,7 @@ report = hub.capacity_ledger.reconcile(from: 30.days.ago.to_date, to: Date.curre
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/diagrams/precedence.svg" alt="Cap precedence and 8-state calendar resolution diagram" width="100%"><br>
+      <img src="docs/diagrams/precedence.svg" alt="Cap precedence and dual slot/whole-day enforcement diagram" width="100%"><br>
       <sub><b>Precedence &amp; Calendar States</b> · Date &gt; Window &gt; Weekday &gt; Unlimited</sub>
     </td>
     <td align="center" width="50%">
@@ -265,12 +265,12 @@ Every number below comes directly from our Phase 2 verification suite — no syn
 
 | Check | Scope | Result |
 | --- | --- | --- |
-| **Unit Suite (SQLite 3)** | Limits, calendar, cutoffs, holds, ledger, tenancy, Engine | **147 runs / 825 assertions** · `0` failures |
-| **Unit Suite (PostgreSQL 18.7)** | Full suite incl. PG-native locking & expiry sweep | **147 runs / 824 assertions** · `0` failures (`1` SQLite-only skip) |
-| **Concurrency Stress Suite** | 7 scenarios (thundering herd, holds, reschedules, cascades, expiry) | **7 scenarios / 103 assertions** · `0` oversells, `0` deadlocks, `0` drift |
-| **50 Threads → 5 Slots (PG 18.7)** | Contended atomic claims racing on one bucket | **~97–197ms** (latest **197.21ms**) · exactly **5 confirmed, 45 rejected** (`CapacityExceededError`) |
-| **50 Threads → 5 Slots (SQLite 3.55.0 WAL)** | Contended atomic claims racing on one bucket | **~53–70ms** (latest **69.89ms**) · exactly **5 confirmed, 45 rejected** (`CapacityExceededError`) |
-| **Static Analysis (RuboCop)** | Full gem & test codebase | **81 files inspected, 0 offenses** |
+| **Unit Suite (SQLite 3)** | Limits, calendar, cutoffs, holds, ledger, tenancy, Engine, regressions | **174 runs / 957 assertions** · `0` failures |
+| **Unit Suite (PostgreSQL 18.7)** | Full suite incl. PG-native locking & expiry sweep | **174 runs / 956 assertions** · `0` failures (`1` SQLite-only skip) |
+| **Concurrency Stress Suite** | 10 scenarios (thundering herd, cross-date idempotency, reschedule vs adjust, cascading expiry sweep) | **10 scenarios / 135 assertions** · `0` oversells, `0` deadlocks, `0` drift |
+| **50 Threads → 5 Slots (PG 18.7)** | Contended atomic claims racing on one bucket | **63.12ms** · exactly **5 confirmed, 45 rejected** (`CapacityExceededError`) |
+| **50 Threads → 5 Slots (SQLite 3.55.0 WAL)** | Contended atomic claims racing on one bucket | **36.38ms** · exactly **5 confirmed, 45 rejected** (`CapacityExceededError`) |
+| **Static Analysis (RuboCop)** | Full gem & test codebase | **82 files inspected, 0 offenses** |
 | **Clean-Room Audit** | `./script/clean_room_audit.sh` | `CLEAN_ROOM_AUDIT_PASSED` |
 
 > **Note on MySQL 8:** The `MysqlBucket` row-locking adapter is CI-tested against MySQL 8 on every push; local verified stress benchmarks above were captured on PostgreSQL 18.7 and SQLite 3.55.0 WAL.
@@ -310,6 +310,7 @@ Drop the reusable Hotwire/Turbo calendar partial into any host admin view:
 <%= render "acts_at_capacity/calendars/calendar",
            holder: @hub,
            month: Date.current.beginning_of_month,
+           months: 1,
            slot: @slot %>
 ```
 

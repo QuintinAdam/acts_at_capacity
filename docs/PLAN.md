@@ -10,7 +10,7 @@
 
 `acts_at_capacity` is a modular, production-grade Ruby gem and optional mountable Rails Engine for managing daily and time-slot capacity caps, service/delivery calendars, hierarchical exceptions, timezone-aware cutoff and lead-time rules, and race-condition-proof atomic reservations.
 
-It fits any Rails application that accepts finite real-world bookings or orders: florists, bakeries, meal-prep kitchens, catering operators, local delivery fleets, clinics, salons, equipment rentals, workshops, and fulfillment hubs.
+It fits any Rails application that accepts finite real-world bookings or orders: local boutiques, bakeries, meal-prep kitchens, catering operators, local delivery fleets, clinics, salons, equipment rentals, workshops, and fulfillment hubs.
 
 ### Design Principles
 - **Two-command adoption:** `bundle add acts_at_capacity && bin/rails g acts_at_capacity:install && bin/rails db:migrate`.
@@ -585,9 +585,9 @@ mount ActsAtCapacity::Engine => "/capacity"
 | Session | Scope | Deliverables |
 |---|---|---|
 | **2A** | Concurrency Stress Suite | Real multi-threaded stress tests on PostgreSQL 18 and SQLite 3 proving: 50 concurrent threads racing for 5 remaining slots never oversell a single unit; slot+day dual-cap race; child+parent cascade race; reciprocal `reschedule!` deadlock test; hold expiry vs. `confirm!` race; idempotency duplicate-submit race. |
-| **2B** | Code Review & Clean-Room Audit | Independent review, RuboCop pass across all Ruby files, and automated grep/audit confirming zero florist/reference-repo terms or identifiers anywhere in the repository. |
+| **2B** | Code Review & Clean-Room Audit | Independent review, RuboCop pass across all Ruby files, and automated grep/audit confirming zero domain-specific/reference-repo terms or identifiers anywhere in the repository. |
 
-### Phase 3 — ChiRen-Grade Launch Polish
+### Phase 3 — Production-Grade Launch Polish
 | Session | Scope | Deliverables |
 |---|---|---|
 | **3A** | Visual Assets | Crisp SVG/PNG logo, `docs/hero-banner.png`, `docs/og-card.png`, precedence & concurrency architecture diagrams, and Hotwire calendar screenshots. |

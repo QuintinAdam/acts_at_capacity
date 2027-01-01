@@ -101,10 +101,14 @@ class FontBank:
             "/System/Library/Fonts/SFNS.ttf",
             "/System/Library/Fonts/HelveticaNeue.ttc",
             "/System/Library/Fonts/Helvetica.ttc",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
         ]
         self.mono_candidates = [
             "/System/Library/Fonts/SFNSMono.ttf",
             "/System/Library/Fonts/Menlo.ttc",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
         ]
         self.sans_path = next((p for p in self.sans_candidates if os.path.exists(p)), None)
         self.mono_path = next((p for p in self.mono_candidates if os.path.exists(p)), None)
@@ -760,8 +764,8 @@ def render_scene_2(t: float) -> Image.Image:
         d.rounded_rectangle([gx0 + 24, by, gx1 - 24, by + 6], radius=3, fill=rgba(bc, 0.25 + 0.6 * wave if (active_lock or t > 9.4) else 0.35))
 
     draw_centered_text(d, gate_x, gate_y0 + 36, "LOCK GATE", FONTS.mono(13, "bold"), rgba(IVORY, 0.95))
-    draw_centered_text(d, gate_x, gate_y1 - 54, "SELECT", FONTS.mono(13, "semibold"), rgba(AMBER if active_lock else STEEL, 0.95))
-    draw_centered_text(d, gate_x, gate_y1 - 34, "FOR UPDATE", FONTS.mono(12, "semibold"), rgba(AMBER if active_lock else STEEL, 0.95))
+    draw_centered_text(d, gate_x, gate_y1 - 54, "ADVISORY /", FONTS.mono(12, "semibold"), rgba(AMBER if active_lock else STEEL, 0.95))
+    draw_centered_text(d, gate_x, gate_y1 - 34, "IMMEDIATE", FONTS.mono(12, "semibold"), rgba(AMBER if active_lock else STEEL, 0.95))
 
     # Right panel: 5 Glowing Slot Buckets
     rp_x0, rp_y0, rp_x1, rp_y1 = 1236, 224, 1844, 764
@@ -821,7 +825,7 @@ def render_scene_2(t: float) -> Image.Image:
         ("REJECTED", f"{rejected_count}", CRIMSON, 0.82),
         ("OVERSELLS", "0", EMERALD, 0.78),
         ("LEDGER DRIFT", "0", EMERALD, 0.82),
-        ("PG 18.7  ·  SQLITE 3.55 WAL", "197.21ms  ·  69.89ms", AMBER, 1.76),
+        ("PG 18.7  ·  SQLITE 3.55 WAL", "63.12ms  ·  36.38ms", AMBER, 1.76),
     ]
     weight_sum = sum(k[3] for k in kpis)
     usable = total_strip - gap * (len(kpis) - 1)
@@ -840,7 +844,7 @@ def render_scene_2(t: float) -> Image.Image:
         d,
         WIDTH / 2.0,
         1012,
-        "Verified Phase 2: 7 concurrency scenarios  ·  103 assertions  ·  0 oversells  ·  0 deadlocks  ·  0 ledger drift",
+        "Verified Hardening Suite: 10 concurrency scenarios  ·  135 assertions  ·  0 oversells  ·  0 deadlocks  ·  0 ledger drift",
         FONTS.mono(15, "regular"),
         rgba(STEEL_DIM, 0.95),
     )
@@ -913,7 +917,7 @@ def render_scene_3(t: float) -> Image.Image:
 
     draw_text_xy(d, lp[0] + 54, tb_y0 + 34, "TRACK B  ·  BakeryKitchen  ·  HOLD #1043", FONTS.mono(15, "semibold"), rgba(IVORY, 0.95), anchor="lm")
     if tb_swept:
-        draw_pill(d, lp[2] - 54, tb_y0 + 34, "RELEASED", FONTS.mono(13, "bold"), rgba((34, 40, 48), 1.0), rgba(AMBER, 0.85), rgba(AMBER, 1.0), pad_x=16, pad_y=6, dot_color=rgba(AMBER, 1.0), align="right")
+        draw_pill(d, lp[2] - 54, tb_y0 + 34, "EXPIRED", FONTS.mono(13, "bold"), rgba((34, 40, 48), 1.0), rgba(AMBER, 0.85), rgba(AMBER, 1.0), pad_x=16, pad_y=6, dot_color=rgba(AMBER, 1.0), align="right")
     elif tb_expired:
         draw_pill(d, lp[2] - 54, tb_y0 + 34, "EXPIRED", FONTS.mono(13, "bold"), rgba(AMBER_BG, 1.0), rgba(AMBER, 1.0), rgba(AMBER, 1.0), pad_x=16, pad_y=6, dot_color=rgba(AMBER, 1.0), align="right")
     else:
@@ -1069,7 +1073,7 @@ def render_scene_4(t: float) -> Image.Image:
     draw_pill(d, lp[2] - 30, lp[1] + 36, "HOTWIRE / TURBO", FONTS.mono(12, "bold"), rgba(EMERALD_BG, 1.0), rgba(EMERALD, 0.85), rgba(EMERALD, 1.0), pad_x=14, pad_y=6, dot_color=rgba(EMERALD, 1.0), align="right")
     d.line([(lp[0], lp[1] + 68), (lp[2], lp[1] + 68)], fill=rgba(BORDER, 1.0), width=1)
 
-    days_hdr = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+    days_hdr = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
     cal_x0 = lp[0] + 32
     cal_y0 = lp[1] + 108
     cw, ch = 127, 94
@@ -1079,15 +1083,15 @@ def render_scene_4(t: float) -> Image.Image:
         draw_centered_text(d, cx, cal_y0 - 18, dn, FONTS.mono(13, "semibold"), rgba(STEEL_DIM, 0.95))
 
     used_map = {
-        3: 6, 4: 8, 5: 10, 6: 5, 7: 9, 8: 7, 9: 4,
-        10: 5, 11: 9, 12: 7, 13: 8, 14: 10, 15: 6, 16: 3,
-        17: 8, 18: 6, 19: 9, 20: 4, 21: 7, 22: 5, 23: 2,
-        24: 0, 25: 5, 26: 7, 27: 8, 28: 9, 29: 4, 30: 3,
+        2: 4, 3: 6, 4: 8, 5: 10, 6: 5, 7: 9, 8: 7,
+        9: 4, 10: 5, 11: 9, 12: 7, 13: 8, 14: 10, 15: 6,
+        16: 3, 17: 8, 18: 6, 19: 9, 20: 4, 21: 7, 22: 5,
+        23: 2, 24: 0, 25: 5, 26: 7, 27: 8, 28: 9, 29: 4,
     }
     target_cell_center = (0, 0)
     for wi in range(4):
         for di in range(7):
-            day_num = 3 + wi * 7 + di
+            day_num = 2 + wi * 7 + di
             x0 = cal_x0 + di * (cw + cgap)
             y0 = cal_y0 + wi * (ch + cgap)
             x1 = x0 + cw
@@ -1135,9 +1139,9 @@ def render_scene_4(t: float) -> Image.Image:
     if local_t >= 1.20:
         tp = ease_out_cubic((local_t - 1.20) / 0.22)
         if local_t < 4.00:
-            t_bg, t_bdr, t_msg = CRIMSON_BG, CRIMSON, 'turbo_stream.replace("day_2027_05_24")  →  :closed'
+            t_bg, t_bdr, t_msg = CRIMSON_BG, CRIMSON, 'turbo_stream.replace("aac_calendar_frame")  →  :closed'
         else:
-            t_bg, t_bdr, t_msg = EMERALD_BG, EMERALD, 'turbo_stream.replace("day_2027_05_24")  →  :open (undone)'
+            t_bg, t_bdr, t_msg = EMERALD_BG, EMERALD, 'turbo_stream.replace("aac_calendar_frame")  →  :open (undone)'
         d.rounded_rectangle([lp[0] + 32, toast_y0, lp[2] - 32, toast_y1], radius=12, fill=rgba(t_bg, 0.98 * tp), outline=rgba(t_bdr, 0.92 * tp), width=2)
         draw_text_xy(d, lp[0] + 54, (toast_y0 + toast_y1) / 2, t_msg, FONTS.mono(15, "semibold"), rgba(IVORY, tp), anchor="lm")
         if local_t < 4.00:

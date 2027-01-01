@@ -39,7 +39,8 @@ module ActsAtCapacity
     def authorized_holder_class?(klass)
       klass.is_a?(Class) &&
         klass < ActiveRecord::Base &&
-        klass.respond_to?(:acts_at_capacity_options)
+        klass.respond_to?(:acts_at_capacity_options) &&
+        klass.acts_at_capacity_options.present?
     end
 
     def verify_tenant_ownership!(record)
@@ -65,7 +66,9 @@ module ActsAtCapacity
       return %w[Global global] if raw_key == "global"
 
       if raw_key.include?(":")
-        raw_key.split(":", 2)
+        # Partition from the right so namespaced models like "Shop::Location:123" stay intact.
+        holder_type, _sep, holder_id = raw_key.rpartition(":")
+        [holder_type, holder_id]
       else
         ["Global", raw_key]
       end
@@ -86,32 +89,56 @@ module ActsAtCapacity
 
     def parse_month_param(raw)
       return Date.current.beginning_of_month if raw.blank?
+      return raw.to_date.beginning_of_month if raw.is_a?(Date) || raw.is_a?(Time)
+      return Date.current.beginning_of_month unless raw.is_a?(String)
 
       parsed = raw.match?(/\A\d{4}-\d{2}\z/) ? Date.strptime(raw, "%Y-%m") : Date.iso8601(raw)
       parsed.beginning_of_month
-    rescue ArgumentError
+    rescue ArgumentError, TypeError
       Date.current.beginning_of_month
     end
 
-    def respond_with_calendar_update(holder:, date:, slot:, notice:)
+    def parse_months_param(raw)
+      return 1 if raw.blank?
+
+      Integer(raw).clamp(1, 12)
+    rescue ArgumentError, TypeError
+      1
+    end
+
+    def respond_with_calendar_update(holder:, date:, slot:, notice:, months: 1)
       month = date.beginning_of_month
+      months_count = parse_months_param(months)
       holder_key = encode_holder_key(holder)
       if turbo_stream_request?
-        calendar = load_calendar_grid(holder, from: month, to: month.end_of_month, slot: slot)
-        html = render_to_string(
-          partial: "acts_at_capacity/calendars/calendar",
-          locals: { holder: holder, holder_key: holder_key, calendar: calendar, month: month, slot: slot }
-        )
-        stream = view_context.content_tag(
-          "turbo-stream",
-          view_context.content_tag("template", html),
-          action: "replace",
-          target: "aac_calendar_frame"
-        )
-        render body: stream.to_s, content_type: "text/vnd.turbo-stream.html", layout: false
+        render_calendar_turbo_stream(holder:, holder_key:, month:, months_count:, slot:, notice:)
       else
-        redirect_to calendar_path(holder_key, month: month.strftime("%Y-%m"), slot: slot), notice: notice
+        redirect_to calendar_path(holder_key, month: month.strftime("%Y-%m"),
+                                              months: months_count > 1 ? months_count : nil,
+                                              slot: slot), notice: notice
       end
+    end
+
+    def render_calendar_turbo_stream(holder:, holder_key:, month:, months_count:, slot:, notice:)
+      range_end = (month >> (months_count - 1)).end_of_month
+      calendar = load_calendar_grid(holder, from: month, to: range_end, slot: slot)
+      html = render_to_string(
+        partial: "acts_at_capacity/calendars/calendar",
+        locals: { holder: holder, holder_key: holder_key, calendar: calendar,
+                  month: month, months: months_count, slot: slot }
+      )
+      calendar_stream = turbo_stream_tag("replace", "aac_calendar_frame", html)
+      flash_html = if notice.present?
+                     view_context.content_tag("div", notice, class: "aac-flash aac-flash-notice", role: "status")
+                   else
+                     "".html_safe
+                   end
+      flash_stream = turbo_stream_tag("update", "aac_flash", flash_html)
+      render body: "#{calendar_stream}#{flash_stream}", content_type: "text/vnd.turbo-stream.html", layout: false
+    end
+
+    def turbo_stream_tag(action, target, content)
+      view_context.content_tag("turbo-stream", view_context.content_tag("template", content), action:, target:)
     end
 
     def turbo_stream_request?

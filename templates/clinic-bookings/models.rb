@@ -14,7 +14,7 @@ class ClinicRoom < ApplicationRecord
     time_zone: :time_zone,
     usual_open_weekdays: [1, 2, 3, 4, 5],
     slots: SLOT_CUTOFFS.keys,
-    cutoff: ->(_date, slot) { SLOT_CUTOFFS.fetch(slot&.to_sym, "14:00") },
+    cutoff: ->(date:, slot:, holder: nil) { SLOT_CUTOFFS.fetch(slot&.to_sym, "14:00") },
     min_lead_time: 1.hour,
     skip_weekends: true,
     skip_closed_days: true,

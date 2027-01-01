@@ -14,6 +14,6 @@ Two ready-to-adapt configurations for isolating both **SQL rows** and **advisory
 
 ## Safety Checklist
 
-1. Ensure `Current.account` is set inside both web requests **and** background jobs (including `ActsAtCapacity.expire_holds!`).
+1. Ensure `Current.account` is set inside both web requests **and** background jobs. Note that `ActsAtCapacity.expire_holds!` sweeps **all** tenants by default unless you pass `tenant_id:` (or `holder:`) explicitly.
 2. Keep PostgreSQL at `READ COMMITTED` when calling `claim_capacity!` / `claim_hold!`.
 3. Configure `config.authenticate_admin` before mounting `ActsAtCapacity::Engine`.

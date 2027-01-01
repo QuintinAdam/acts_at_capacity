@@ -17,12 +17,14 @@ module ActsAtCapacity
 
       respond_with_calendar_update(
         holder: holder,
-        date: date,
+        date: params[:month].present? ? parse_month_param(params[:month]) : date,
         slot: slot,
+        months: params[:months],
         notice: "Updated availability exception for #{date}."
       )
-    rescue ActionController::ParameterMissing, ArgumentError, ActsAtCapacity::Error => e
-      render plain: e.message, status: :unprocessable_content
+    rescue ActionController::ParameterMissing, ArgumentError, TypeError, ActsAtCapacity::Error => e
+      # Numeric 422 keeps compatibility with Rack < 3.1 (Rails 7.1).
+      render plain: e.message, status: 422 # rubocop:disable Rails/HttpStatus
     end
   end
 end

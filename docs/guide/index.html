@@ -10,11 +10,11 @@
   <meta property="og:title" content="acts_at_capacity — Interactive Guide &amp; Recipe Hub">
   <meta property="og:description" content="Atomic capacity caps, calendars, cutoffs, and checkout holds for Rails — zero oversells.">
   <meta property="og:url" content="https://quintinadam.github.io/acts_at_capacity/guide/">
-  <meta property="og:image" content="https://quintinadam.github.io/acts_at_capacity/hero-banner.png">
+  <meta property="og:image" content="https://quintinadam.github.io/acts_at_capacity/og-card.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="acts_at_capacity — Interactive Guide &amp; Recipe Hub">
   <meta name="twitter:description" content="Atomic capacity caps, calendars, cutoffs, and checkout holds for Rails — zero oversells.">
-  <meta name="twitter:image" content="https://quintinadam.github.io/acts_at_capacity/hero-banner.png">
+  <meta name="twitter:image" content="https://quintinadam.github.io/acts_at_capacity/og-card.png">
   <title>acts_at_capacity — Interactive Guide &amp; Recipe Hub</title>
   <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -547,23 +547,23 @@
         <div class="telemetry">
           <div class="metric-card">
             <div class="metric-label">Unit Tests (SQLite 3)</div>
-            <div class="metric-value open">147 / 825</div>
+            <div class="metric-value open">174 / 957</div>
             <div class="metric-sub">runs / assertions · 0 failures</div>
           </div>
           <div class="metric-card">
             <div class="metric-label">Stress Suite</div>
             <div class="metric-value open">0 Oversells</div>
-            <div class="metric-sub">7 scenarios / 103 assertions · 0 drift</div>
+            <div class="metric-sub">10 scenarios / 135 assertions · 0 drift</div>
           </div>
           <div class="metric-card">
             <div class="metric-label">50 Threads → 5 Slots</div>
-            <div class="metric-value amber">~97–197ms</div>
-            <div class="metric-sub">PG 18.7 (latest 197.21ms) · SQLite 69.89ms</div>
+            <div class="metric-value amber">36–63ms</div>
+            <div class="metric-sub">PG 18.7 63.12ms · SQLite 36.38ms</div>
           </div>
           <div class="metric-card">
             <div class="metric-label">RuboCop &amp; Audit</div>
             <div class="metric-value open">0 Offenses</div>
-            <div class="metric-sub">81 files inspected · clean-room passed</div>
+            <div class="metric-sub">82 files inspected · clean-room passed</div>
           </div>
         </div>
       </div>
@@ -697,7 +697,7 @@ result.success? ? result.reservation : result.reason</code></pre>
     time_zone: :time_zone,
     usual_open_weekdays: [1, 2, 3, 4, 5],
     slots: SLOT_CUTOFFS.keys,
-    cutoff: -&gt;(_date, slot) { SLOT_CUTOFFS.fetch(slot&amp;.to_sym, "14:00") },
+    cutoff: -&gt;(date:, slot:, holder: nil) { SLOT_CUTOFFS.fetch(slot&amp;.to_sym, "14:00") },
     skip_weekends: true
   )
 end
@@ -809,37 +809,37 @@ end</code></pre>
               <tr>
                 <td><strong>Unit Tests</strong></td>
                 <td class="mono">SQLite 3</td>
-                <td class="mono">147 runs / 825 assertions (0 failures)</td>
+                <td class="mono">174 runs / 957 assertions (0 failures)</td>
                 <td><span class="badge-pass">PASS</span></td>
               </tr>
               <tr>
                 <td><strong>Unit Tests</strong></td>
                 <td class="mono">PostgreSQL 18.7</td>
-                <td class="mono">147 runs / 824 assertions (0 failures, 1 SQLite-only skip)</td>
+                <td class="mono">174 runs / 956 assertions (0 failures, 1 SQLite-only skip)</td>
                 <td><span class="badge-pass">PASS</span></td>
               </tr>
               <tr>
                 <td><strong>Concurrency Stress Suite</strong></td>
-                <td class="mono">7 scenarios</td>
-                <td class="mono">103 assertions · 0 oversells · 0 deadlocks · 0 ledger drift</td>
+                <td class="mono">10 scenarios</td>
+                <td class="mono">135 assertions · 0 oversells · 0 deadlocks · 0 ledger drift</td>
                 <td><span class="badge-pass">PASS</span></td>
               </tr>
               <tr>
                 <td><strong>50 Threads → 5 Slots</strong></td>
                 <td class="mono">PostgreSQL 18.7</td>
-                <td class="mono">~97–197ms (latest 197.21ms) · 5 confirmed, 45 rejected</td>
+                <td class="mono">63.12ms · 5 confirmed, 45 rejected</td>
                 <td><span class="badge-pass">PASS</span></td>
               </tr>
               <tr>
                 <td><strong>50 Threads → 5 Slots</strong></td>
                 <td class="mono">SQLite 3.55.0 WAL</td>
-                <td class="mono">~53–70ms (latest 69.89ms) · 5 confirmed, 45 rejected</td>
+                <td class="mono">36.38ms · 5 confirmed, 45 rejected</td>
                 <td><span class="badge-pass">PASS</span></td>
               </tr>
               <tr>
                 <td><strong>RuboCop Static Analysis</strong></td>
                 <td class="mono">Ruby &gt;= 3.2</td>
-                <td class="mono">81 files inspected, 0 offenses</td>
+                <td class="mono">82 files inspected, 0 offenses</td>
                 <td><span class="badge-pass">PASS</span></td>
               </tr>
               <tr>
