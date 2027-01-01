@@ -5,7 +5,7 @@ source "https://rubygems.org"
 gemspec
 
 group :development, :test do
-  gem "minitest", "~> 5.25"
+  gem "minitest", "~> 6.1"
   gem "pg", ">= 1.5"
   gem "rack-test", ">= 2.1"
   gem "rails", ">= 7.1"
