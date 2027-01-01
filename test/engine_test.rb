@@ -191,7 +191,17 @@ class EngineTest < ActsAtCapacity::TestCase
 
   test "calendar renders turbo frame grid with day metrics and over badge" do
     authorize_admin!
-    with_engine_services do
+    travel_to Time.utc(2027, 5, 1, 8, 0, 0) do
+      global = ActsAtCapacity.for(:global)
+      global.set_weekday_cap!(0..6, 10)
+      ActsAtCapacity::Reservation.create!(
+        holder_type: "Global",
+        holder_id: "global",
+        date: Date.new(2027, 5, 10),
+        weight: 12,
+        status: "confirmed"
+      )
+
       get "/capacity/calendars/global", month: "2027-05"
 
       assert_equal 200, last_response.status
@@ -206,14 +216,13 @@ class EngineTest < ActsAtCapacity::TestCase
 
   test "exception toggle supports HTML redirect and turbo_stream replace" do
     authorize_admin!
-    with_engine_services do
+    travel_to Time.utc(2027, 5, 1, 8, 0, 0) do
       post "/capacity/exceptions/toggle", holder_key: "global", date: "2027-05-10", slot: "am"
 
       assert_equal 302, last_response.status
       assert_includes last_response.headers["Location"], "/capacity/calendars/global"
-      assert_equal 1, FakeExceptionsService.calls.size
-      assert_equal Date.new(2027, 5, 10), FakeExceptionsService.calls.first[1]
-      assert_equal :am, FakeExceptionsService.calls.first[2]
+      assert_equal 1, ActsAtCapacity::Exception.where(holder_type: "Global", holder_id: "global",
+                                                        date: Date.new(2027, 5, 10), slot: "am").count
 
       header "Accept", "text/vnd.turbo-stream.html"
       post "/capacity/exceptions/toggle", holder_key: "global", date: "2027-05-12"
@@ -221,33 +230,30 @@ class EngineTest < ActsAtCapacity::TestCase
       assert_equal 200, last_response.status
       assert_includes last_response.content_type, "text/vnd.turbo-stream.html"
       assert_includes last_response.body, '<turbo-stream action="replace" target="aac_calendar_frame">'
-      assert_equal 2, FakeExceptionsService.calls.size
+      assert_equal 1, ActsAtCapacity::Exception.where(holder_type: "Global", holder_id: "global",
+                                                        date: Date.new(2027, 5, 12), slot: "").count
     end
   end
 
   test "rules upsert date and weekday validate input and delegate cleanly" do
     authorize_admin!
-    with_engine_services do
-      post "/capacity/rules/date", holder_key: "global", date: "2027-05-15", cap: 30
+    post "/capacity/rules/date", holder_key: "global", date: "2027-05-15", cap: 30
 
-      assert_equal 302, last_response.status
-      assert_equal [:date, ActsAtCapacity::GlobalHolder.instance, Date.new(2027, 5, 15), 30, nil, {}],
-                   FakeLimitsService.calls.last
+    assert_equal 302, last_response.status
+    assert_equal 30, ActsAtCapacity.for(:global).capacity_cap_for(Date.new(2027, 5, 15))
 
-      post "/capacity/rules/weekday", holder_key: "global", weekday: 3, cap: 40, month: "2027-05"
+    post "/capacity/rules/weekday", holder_key: "global", weekday: 3, cap: 40, month: "2027-05"
 
-      assert_equal 302, last_response.status
-      assert_equal [:weekday, ActsAtCapacity::GlobalHolder.instance, 3, 40, nil, {}],
-                   FakeLimitsService.calls.last
+    assert_equal 302, last_response.status
+    assert_equal 40, ActsAtCapacity.for(:global).capacity_cap_for(Date.new(2027, 5, 12))
 
-      post "/capacity/rules/date", holder_key: "global", date: "2027-05-15", cap: -5
+    post "/capacity/rules/date", holder_key: "global", date: "2027-05-15", cap: -5
 
-      assert_equal 422, last_response.status
+    assert_equal 422, last_response.status
 
-      post "/capacity/rules/weekday", holder_key: "global", weekday: 9, cap: 10
+    post "/capacity/rules/weekday", holder_key: "global", weekday: 9, cap: 10
 
-      assert_equal 422, last_response.status
-    end
+    assert_equal 422, last_response.status
   end
 
   test "calendar rejects non-ActiveRecord holder_type cleanly" do

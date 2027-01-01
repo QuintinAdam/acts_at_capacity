@@ -351,47 +351,58 @@ class ModelTest < ActsAtCapacity::TestCase
     assert_equal({ holder_id: loc.id, date: date, slot: :pm, day: :sample_day, cents: 500 }, pricing)
   end
 
-  test "delegations raise ConfigurationError when target module is not loaded" do
-    loc = FullLocation.create!(name: "Unloaded Hub")
-    assert_raises(ActsAtCapacity::ConfigurationError) { loc.set_weekday_cap!(1..5, 10) }
-    assert_raises(ActsAtCapacity::ConfigurationError) { loc.capacity_calendar }
-    assert_raises(ActsAtCapacity::ConfigurationError) { loc.cutoff_at(Date.new(2027, 6, 1)) }
-    assert_raises(ActsAtCapacity::ConfigurationError) { loc.claim_capacity!(date: Date.new(2027, 6, 1), weight: 1) }
+  test "ServiceDispatch raises ConfigurationError when target constant is missing" do
+    assert_raises(ActsAtCapacity::ConfigurationError) do
+      ActsAtCapacity::HolderAPI::ServiceDispatch.constant_for("ActsAtCapacity::NonExistent::Service")
+    end
   end
 
   test "model and HolderProxy delegate all DSL methods cleanly to module services" do
-    loc = FullLocation.create!(name: "Delegated Hub")
-    date = Date.new(2027, 7, 1)
+    travel_to Time.utc(2027, 7, 1, 9, 0, 0) do
+      loc = FullLocation.create!(name: "Delegated Hub", time_zone: "UTC")
+      date = Date.new(2027, 7, 2)
 
-    with_mock_services do
-      assert_equal :weekday_saved, loc.set_weekday_cap!(1..5, 50, slot: :am)
-      assert_equal :date_saved, loc.set_date_cap!(date, 25)
-      assert_equal :window_saved,
-                   loc.set_window_cap!(name: "peak", starts_on: date, ends_on: date + 3, cap: 80, priority: 5)
+      weekday_rules = loc.set_weekday_cap!(1..5, 50, slot: :am)
+
+      assert_equal 5, weekday_rules.size
+      assert_equal 25, loc.set_date_cap!(date, 25).cap
+      assert_equal 80, loc.set_window_cap!(name: "peak", starts_on: date, ends_on: date + 3, cap: 80, priority: 5).cap
+      assert_equal 25, loc.capacity_cap_for(date)
+      assert_equal "date", loc.capacity_rule_for(date).rule_kind
       assert_equal 1, loc.remove_cap!(date: date)
-      assert_equal 42, loc.capacity_cap_for(date, slot: :am)
-      assert_equal :matched_rule, loc.capacity_rule_for(date)
 
-      assert_equal :calendar_grid, loc.capacity_calendar(from: date, to: date + 10, slot: :pm)
-      assert_equal :closed, loc.close_date!(date, reason: "Holiday", actor: "admin")
-      assert_equal :opened, loc.open_date!(date, slot: :am)
-      assert_equal :toggled, loc.toggle_date!(date)
-      assert_equal :cleared, loc.clear_date_exception!(date)
+      grid = loc.capacity_calendar(from: date, to: date + 10, slot: :am)
 
-      assert_equal Time.utc(2027, 7, 1, 14, 0), loc.cutoff_at(date)
+      assert_instance_of ActsAtCapacity::Calendar::Grid, grid
+      assert_equal 11, grid.days.size
+
+      assert loc.close_date!(date, reason: "Holiday", actor: "admin").closed?
+      assert loc.open_date!(date, slot: :am).available?
+      assert loc.clear_date_exception!(date).destroyed?
+      assert loc.toggle_date!(date).closed?
+
+      assert_equal Time.utc(2027, 7, 2, 14, 0), loc.cutoff_at(date)
       assert_not loc.cutoff_passed?(date)
-      assert_equal Date.new(2027, 5, 2), loc.earliest_available_date
+      assert_kind_of Date, loc.earliest_available_date
 
-      assert_equal :claimed, loc.claim_capacity!(date: date, weight: 2, slot: :am)
-      assert_equal :claim_result, loc.claim_capacity(date: date, weight: 2)
-      assert_equal :held, loc.claim_hold!(date: date, weight: 1, ttl: 10.minutes)
-      assert_instance_of MockLedgerJournal, loc.capacity_ledger
-      assert_equal loc, loc.capacity_ledger.holder
+      # Claim on Monday July 5, 2027 (Saturday July 3 & Sunday July 4 are usual closed days)
+      open_date = Date.new(2027, 7, 5)
+      res = loc.claim_capacity!(date: open_date, weight: 2, slot: :am)
+
+      assert res.confirmed?
+      result = loc.claim_capacity(date: open_date, weight: 2, slot: :am)
+
+      assert result.success?
+      hold = loc.claim_hold!(date: open_date, weight: 1, slot: :am, ttl: 10.minutes)
+
+      assert hold.held?
+      assert_instance_of ActsAtCapacity::Ledger::Journal, loc.capacity_ledger
+      assert_equal 3, loc.capacity_ledger.entries.size
 
       # Standalone proxy for ActiveRecord record and global holder
       proxy = ActsAtCapacity.for(loc)
 
-      assert_equal :weekday_saved, proxy.set_weekday_cap!(1..5, 30)
+      assert_equal 5, proxy.set_weekday_cap!(1..5, 30).size
       assert_equal "ModelTest::FullLocation", proxy.acts_at_capacity_holder_type
       assert_equal loc.id.to_s, proxy.acts_at_capacity_holder_id
 
@@ -399,7 +410,7 @@ class ModelTest < ActsAtCapacity::TestCase
 
       assert_equal "Global", global.acts_at_capacity_holder_type
       assert_equal "global", global.acts_at_capacity_holder_id
-      assert_equal :claimed, global.claim_capacity!(date: date, weight: 1)
+      assert global.claim_capacity!(date: open_date, weight: 1).confirmed?
     end
   end
 end

@@ -12,6 +12,10 @@ module ActsAtCapacityTestSchema
 
     ActiveRecord::Schema.define do
       suppress_messages do
+        %i[bookings zones locations].each do |table_name|
+          drop_table table_name, if_exists: true, force: :cascade
+        end
+
         create_table :locations, force: true do |t|
           t.string :name, null: false
           t.string :time_zone, null: false, default: "UTC"

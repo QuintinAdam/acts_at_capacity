@@ -131,7 +131,7 @@ module ActsAtCapacity
 
       def capacity_cap_for(date, slot: nil)
         ServiceDispatch.call_holder_method(
-          "ActsAtCapacity::Limits::Manager",
+          "ActsAtCapacity::Limits::Resolver",
           :cap_for,
           capacity_target_holder,
           date,
@@ -141,7 +141,7 @@ module ActsAtCapacity
 
       def capacity_rule_for(date, slot: nil)
         ServiceDispatch.call_holder_method(
-          "ActsAtCapacity::Limits::Manager",
+          "ActsAtCapacity::Limits::Resolver",
           :rule_for,
           capacity_target_holder,
           date,
@@ -161,7 +161,7 @@ module ActsAtCapacity
         if grid_class.respond_to?(:build)
           grid_class.build(holder, from: from, to: to, slot: slot, now: now)
         else
-          grid_class.new(holder: holder, from: from, to: to, slot: slot, now: now)
+          grid_class.new(holder, from: from, to: to, slot: slot, now: now)
         end
       end
 
